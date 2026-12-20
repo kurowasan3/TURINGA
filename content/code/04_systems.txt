@@ -1,0 +1,621 @@
+@@ C-034 | TC-01 | 1 | DFA を動かす | 状態遷移表を読んで，文字列を受理するか調べる | O(n) | dfa | 6 | 16,64,256,1024,4096 | TC-01-001:3の倍数を受理する DFA を設計する:設計した表を入力して確かめる
+## q
+アルファベット $\{0,1\}$ の決定性有限オートマトンが与えられる。文字列を読ませ，最後の状態と，受理するかどうかを答えよ。
+## in
+1行目に状態数 $k$ と初期状態 $s$（状態は $0$〜$k-1$）。2行目に $k$ 個の 0/1（1 なら受理状態）。続く $k$ 行に，状態 $i$ で 0 を読んだ次の状態と，1 を読んだ次の状態。最後の行に文字列（長さ1以上）。
+## out
+最後の状態と，`accept` または `reject` を空白区切りで。
+## sample
+3 0
+1 0 0
+0 1
+2 0
+1 2
+1001
+## edge
+1 0
+1
+0 0
+0
+## hints
+いまの状態を1つの変数で持ちます。
+1文字読むごとに，表を1回引くだけです。
+`next[state][c - '0']`。
+## exp
+DFA は「過去の入力のうち，これからの判定に必要な情報」だけを状態として覚えています。例は2進数が3の倍数かどうかを調べる DFA で，状態は3で割った余りです。$n$ 文字を $O(n)$ 時間・状態1つぶんのメモリで判定できます。
+## c
+#include <stdio.h>
+
+int main(void) {
+    int k, s, acc[16], next[16][2];
+    char w[5001];
+    scanf("%d %d", &k, &s);
+    for (int i = 0; i < k; i++) scanf("%d", &acc[i]);
+    for (int i = 0; i < k; i++) scanf("%d %d", &next[i][0], &next[i][1]);
+    scanf("%s", w);
+    for (int i = 0; w[i]; i++) s = next[s][w[i] - '0'];
+    printf("%d %s\n", s, acc[s] ? "accept" : "reject");
+    return 0;
+}
+## py
+k, s = map(int, input().split())
+acc = list(map(int, input().split()))
+nxt = [list(map(int, input().split())) for _ in range(k)]
+for c in input().strip():
+    s = nxt[s][int(c)]
+print(s, 'accept' if acc[s] else 'reject')
+@@ C-035 | TC-02 | 3 | CYK 法 | 文脈自由文法が文字列を作れるか，区間 DP で調べる | O(n³) | par | 5 | 4,8,16,32,64 | TC-02-002:チョムスキー標準形と導出の長さを調べる:標準形だから2つに分けるだけでよい
+## q
+次の文法（チョムスキー標準形，開始記号 $S$）が文字列 $w\in\{a,b\}^+$ を作れるか判定せよ。
+$S\to AB\mid BC,\quad A\to BA\mid a,\quad B\to CC\mid b,\quad C\to AB\mid a$
+## in
+1行に $w$。
+## out
+1行目に `yes` か `no`。2行目に，$w$ 全体を作れる変数を `SABC` の順に並べたもの（無ければ `-`）。
+## sample
+baaba
+## edge
+a
+---
+b
+---
+ab
+## hints
+$V[i][j]$：$w_i\cdots w_j$ を作れる変数の集合，とします。
+長さ1は $A\to a$ などから直接決まります。
+長さ2以上は，区切り $k$ で分けて $X\to YZ$（$Y\in V[i][k],Z\in V[k+1][j]$）を探します。
+## exp
+変数の集合を4ビットの整数で持つと速く書けます。区間は $O(n^2)$ 個，区切りは $O(n)$ 通り，規則の数は定数なので $O(n^3)$。チョムスキー標準形なら右辺が2つの変数か1つの文字だけなので，区切りを1か所だけ考えれば足ります。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    string w;
+    cin >> w;
+    int n = w.size();
+    const int S = 1, A = 2, B = 4, C = 8;
+    int lhs[6] = {S, S, A, B, C, 0};
+    int r1[6] = {A, B, B, C, A, 0};
+    int r2[6] = {B, C, A, C, B, 0};
+    vector<vector<int>> V(n, vector<int>(n, 0));
+    for (int i = 0; i < n; i++) V[i][i] = w[i] == 'a' ? (A | C) : B;
+    for (int len = 2; len <= n; len++)
+        for (int i = 0; i + len <= n; i++) {
+            int j = i + len - 1;
+            for (int k = i; k < j; k++)
+                for (int r = 0; r < 5; r++)
+                    if ((V[i][k] & r1[r]) && (V[k + 1][j] & r2[r])) V[i][j] |= lhs[r];
+        }
+    int x = V[0][n - 1];
+    cout << ((x & S) ? "yes" : "no") << "\n";
+    string names = "SABC", out;
+    for (int b = 0; b < 4; b++)
+        if (x >> b & 1) out += names[b];
+    cout << (out.empty() ? string("-") : out) << "\n";
+    return 0;
+}
+## py
+w = input().strip()
+n = len(w)
+rules = [('S', 'A', 'B'), ('S', 'B', 'C'), ('A', 'B', 'A'), ('B', 'C', 'C'), ('C', 'A', 'B')]
+V = [[set() for _ in range(n)] for _ in range(n)]
+for i, c in enumerate(w):
+    V[i][i] = {'A', 'C'} if c == 'a' else {'B'}
+for length in range(2, n + 1):
+    for i in range(n - length + 1):
+        j = i + length - 1
+        for k in range(i, j):
+            for x, y, z in rules:
+                if y in V[i][k] and z in V[k + 1][j]:
+                    V[i][j].add(x)
+s = V[0][n - 1]
+print('yes' if 'S' in s else 'no')
+print(''.join(x for x in 'SABC' if x in s) or '-')
+@@ C-036 | TC-04 | 1 | 部分和問題 | すべての選び方を試す（NP 完全問題の素朴な解） | O(2ⁿ) | subset | 6 | 4,6,8,10,12,14 | TC-04-003:表を使う O(nT) の解が「多項式時間」ではない理由:2つの解の手間を比べる
+## q
+$n$ 個の正の整数から，合計がちょうど $T$ になる選び方の個数を求めよ（添字が違えば別の選び方とする。何も選ばないのも1通り）。$n\le 16$。
+## in
+1行目に $n\ T$。2行目に $n$ 個の正の整数。
+## out
+選び方の個数。
+## sample
+5 10
+2 3 5 7 8
+## edge
+1 0
+5
+---
+3 4
+2 2 2
+## hints
+各要素を「選ぶ・選ばない」の2通りで，全部で $2^n$ 通り。
+$0$ から $2^n-1$ の整数の，$i$ ビット目を「$i$ 番目を選ぶ」と読みます。
+再帰で書くと，呼び出しの木が完全二分木になります。
+## exp
+ビットで全列挙すると $O(n2^n)$，ここでは再帰で $O(2^n)$ です。「ある選び方が条件をみたすか」を確かめるのは簡単ですが，見つけるのは（$P\ne NP$ なら）一般には難しい，というのが NP 完全問題の特徴です。
+## c
+#include <stdio.h>
+
+int n, T, a[20];
+
+int count(int i, int rest) {
+    if (i == n) return rest == 0;
+    int c = count(i + 1, rest);
+    c += count(i + 1, rest - a[i]);
+    return c;
+}
+
+int main(void) {
+    scanf("%d %d", &n, &T);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    printf("%d\n", count(0, T));
+    return 0;
+}
+## py
+n, T = map(int, input().split())
+a = list(map(int, input().split()))
+
+def count(i, rest):
+    if i == n:
+        return int(rest == 0)
+    return count(i + 1, rest) + count(i + 1, rest - a[i])
+
+print(count(0, T))
+@@ C-037 | OS-03 | 1 | LRU のページフォルト | ページ置き換えを再現する | O(nk) | pages | 10 | 16,64,256,1024 | OS-03-002:参照列を手で追う:手で数えた回数を確かめる;OS-03-003:LRU ではベラディの異常が起きないことを示す:枠を増やして回数を比べる
+## q
+主記憶に $k$ 個の枠がある。参照列を順に処理し，主記憶に無いページを参照したらページフォルトとする。枠が空いていなければ，最後に使ったのがいちばん前のページを追い出す（LRU）。ページフォルトの回数と，最後に主記憶にあるページを「最近使った順」に出力せよ。
+## in
+1行目に $n\ k$。2行目に $n$ 個のページ番号。
+## out
+1行目に回数。2行目にページを最近使った順に。
+## sample
+8 3
+1 2 3 1 4 2 5 1
+## edge
+1 1
+7
+---
+5 2
+1 1 1 2 1
+## hints
+「最近使った順の並び」を1本の列で持ちます。
+参照したページを先頭へ動かします。あふれたら末尾を捨てます。
+大きい $k$ では，連結リストとハッシュ表を組み合わせると1回あたり $O(1)$ にできます。
+## exp
+列の中から探して先頭に動かすだけなので，1回 $O(k)$ です。本物の OS は，すべての参照で順番を更新するのは重いので，参照ビットを使ったクロック法などで近似します。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n, k;
+    cin >> n >> k;
+    vector<int> fr;                  // 先頭が最近使ったページ
+    int fault = 0;
+    for (int t = 0; t < n; t++) {
+        int p;
+        cin >> p;
+        int i = 0;
+        while (i < (int)fr.size() && fr[i] != p) i++;
+        if (i == (int)fr.size()) {
+            fault++;
+            if ((int)fr.size() < k) fr.push_back(p);
+            else i--;
+        }
+        for (; i > 0; i--) fr[i] = fr[i - 1];
+        fr[0] = p;
+    }
+    cout << fault << "\n";
+    for (size_t i = 0; i < fr.size(); i++) cout << fr[i] << (i + 1 < fr.size() ? " " : "\n");
+    return 0;
+}
+## py
+n, k = map(int, input().split())
+fr, fault = [], 0
+for p in map(int, input().split()):
+    if p in fr:
+        fr.remove(p)
+    else:
+        fault += 1
+        if len(fr) == k:
+            fr.pop()
+    fr.insert(0, p)
+print(fault)
+print(*fr)
+@@ C-038 | OS-01 | 1 | ラウンドロビン | 時間を区切ってプロセスを回す | O(総時間 / q) | rr | 5 | 8,16,32,64,128 | OS-01-001:平均の待ち時間を手で計算する:手計算の結果を確かめる
+## q
+時刻0に $n$ 個のプロセスが番号順に並んでいる。先頭から順に，最大 $q$ 単位時間ずつ実行し，終わらなければ列の最後に並び直す。切り替えの時間は0とする。各プロセスが終わる時刻を求めよ。
+## in
+1行目に $n\ q$。2行目に処理時間 $b_1,\dots,b_n$。
+## out
+終わる時刻を番号順に1行に。
+## sample
+3 4
+24 3 3
+## edge
+1 3
+5
+---
+3 1
+1 1 1
+## hints
+並んでいるプロセスをキューで持ちます。
+1回に進む時間は $\min(q,\ \text{残り})$。
+残りが0になった時刻を記録します。
+## exp
+$q$ を大きくすると到着順（FCFS）と同じになり，小さくすると応答は良くなりますが，実際には切り替えの時間が増えます。平均待ち時間は SJF より長くなるのがふつうです。
+## cpp
+#include <iostream>
+#include <vector>
+#include <queue>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n, q;
+    cin >> n >> q;
+    vector<int> b(n), fin(n);
+    queue<int> rq;
+    for (int i = 0; i < n; i++) {
+        cin >> b[i];
+        rq.push(i);
+    }
+    int t = 0;
+    while (!rq.empty()) {
+        int i = rq.front();
+        rq.pop();
+        int d = min(q, b[i]);
+        t += d;
+        b[i] -= d;
+        if (b[i] > 0) rq.push(i);
+        else fin[i] = t;
+    }
+    for (int i = 0; i < n; i++) cout << fin[i] << (i + 1 < n ? " " : "\n");
+    return 0;
+}
+## py
+from collections import deque
+n, q = map(int, input().split())
+b = list(map(int, input().split()))
+fin = [0] * n
+rq = deque(range(n))
+t = 0
+while rq:
+    i = rq.popleft()
+    d = min(q, b[i])
+    t += d
+    b[i] -= d
+    if b[i]:
+        rq.append(i)
+    else:
+        fin[i] = t
+print(*fin)
+@@ C-039 | CA-01 | 1 | 整数を単精度浮動小数点数で表す | IEEE 754 のビットを自分で組み立てる | O(1) | bits | 5 | 4,8,16,32 | CA-01-002:表せる数と丸めを計算する:手で作ったビットを確かめる
+## q
+整数 $x$（$|x|<2^{24}$）を IEEE 754 の単精度（32ビット）で正確に表したときの，符号部1ビット・指数部8ビット・仮数部23ビットを，空白で区切って2進数で出力せよ。
+## in
+1行に $x$。
+## out
+1行に3つの部分。$x=0$ のときはすべて0とする。
+## sample
+-10
+## edge
+0
+---
+1
+---
+16777215
+## hints
+$|x|=1.f\times2^e$ の形にします。$e$ は最上位の1の位置です。
+指数部は $e+127$。
+仮数部は，最上位の1を除いた残りを左に詰めます。
+## exp
+$-10=-1.01_{(2)}\times2^3$ なので，符号1，指数部 $3+127=130=10000010_{(2)}$，仮数部 $0100\cdots0$。$|x|<2^{24}$ なら仮数部の23ビットに必ず入るので，丸めは起きません。
+## c
+#include <stdio.h>
+
+void put(unsigned v, int n) {
+    for (int i = n - 1; i >= 0; i--) putchar((v >> i & 1) ? '1' : '0');
+}
+
+int main(void) {
+    int x;
+    scanf("%d", &x);
+    unsigned s = x < 0, m = x < 0 ? -x : x, e = 0, f = 0;
+    if (m != 0) {
+        int k = 0;
+        while (m >> (k + 1)) k++;
+        e = k + 127;
+        f = (m << (23 - k)) & 0x7fffff;
+    }
+    put(s, 1);
+    putchar(' ');
+    put(e, 8);
+    putchar(' ');
+    put(f, 23);
+    putchar('\n');
+    return 0;
+}
+## py
+import struct
+x = int(input())
+b = format(struct.unpack('>I', struct.pack('>f', float(x)))[0], '032b')
+print(b[0], b[1:9], b[9:])
+@@ C-040 | PL-01 | 2 | 式の構文解析 | 再帰下降で四則演算の式を計算する | O(n) | expr | 5 | 8,16,32,64,128,256 | PL-01-001:文法を LL(1) に直し，先読みで選べることを確かめる:文法の規則をそのまま関数にする
+## q
+正の整数・`+`・`-`・`*`・`(`・`)` からなる式の値を求めよ。`*` は `+` `-` より先に計算し，同じ強さの演算は左から計算する。
+## in
+1行に式（空白なし）。途中の値も答えも64ビット整数に収まる。
+## out
+式の値。
+## sample
+2+3*(7-4)-1
+## edge
+5
+---
+10-3-2
+---
+((4))
+## hints
+文法は $E\to T\{(+|-)T\}$，$T\to F\{*F\}$，$F\to \text{数}\mid(E)$。
+規則1つに関数1つを書きます。
+次の1文字を見るだけで，どの規則を使うか決まります。
+## exp
+左から順に足し引きするくり返しにすると，`10-3-2` が正しく $5$ になります（$E\to T-E$ と右再帰で書くと $9$ になってしまう）。「呼び出し」の画面に出る木は，構文木とほぼ同じ形です。
+## cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+string s;
+size_t p = 0;
+long long expr();
+
+long long factor() {
+    if (s[p] == '(') {
+        p++;
+        long long v = expr();
+        p++;                      // ')'
+        return v;
+    }
+    long long v = 0;
+    while (p < s.size() && s[p] >= '0' && s[p] <= '9') v = v * 10 + (s[p++] - '0');
+    return v;
+}
+
+long long term() {
+    long long v = factor();
+    while (p < s.size() && s[p] == '*') {
+        p++;
+        v *= factor();
+    }
+    return v;
+}
+
+long long expr() {
+    long long v = term();
+    while (p < s.size() && (s[p] == '+' || s[p] == '-')) {
+        char op = s[p++];
+        long long r = term();
+        if (op == '+') v += r;
+        else v -= r;
+    }
+    return v;
+}
+
+int main() {
+    cin >> s;
+    cout << expr() << "\n";
+    return 0;
+}
+## py
+s = input().strip() + '$'
+p = 0
+
+def factor():
+    global p
+    if s[p] == '(':
+        p += 1
+        v = expr()
+        p += 1
+        return v
+    q = p
+    while s[p].isdigit():
+        p += 1
+    return int(s[q:p])
+
+def term():
+    global p
+    v = factor()
+    while s[p] == '*':
+        p += 1
+        v *= factor()
+    return v
+
+def expr():
+    global p
+    v = term()
+    while s[p] in '+-':
+        op = s[p]
+        p += 1
+        r = term()
+        v = v + r if op == '+' else v - r
+    return v
+
+print(expr())
+@@ C-041 | IT-01 | 2 | ハフマン符号の長さ | 頻度の小さい2つを合わせる貪欲法 | O(n + k log k) | text | 8 | 16,64,256,1024,4096 | AL-04-002:貪欲に合わせてよいことを示す:符号の木を組み立てる;IT-01-001:エントロピーと平均の長さを比べる:平均の長さを計算で確かめる
+## q
+文字列に現れる文字を，ハフマン符号で 0 と 1 の列にする。文字列全体を符号化した長さ（ビット数）の最小値を求めよ。文字が1種類だけのときは，1文字を1ビットで表すものとする。
+## in
+1行に英小文字の文字列。
+## out
+ビット数。
+## sample
+abracadabra
+## edge
+a
+---
+zzzz
+---
+ab
+## hints
+頻度の小さい文字ほど長い符号にします。
+いちばん小さい2つをまとめて，頻度の和をもつ1つの文字とみなします。
+まとめるたびに和を足していくと，それが全体のビット数になります。
+## exp
+2つをまとめると，その下にあるすべての文字の符号が1ビット長くなるので，和を足した合計が全体の長さです。いちばん小さい2つを木のいちばん深い所の兄弟にしてよいこと（貪欲選択性）は，交換論法で示せます。
+## cpp
+#include <iostream>
+#include <string>
+#include <queue>
+#include <vector>
+using namespace std;
+
+int main() {
+    string s;
+    cin >> s;
+    int f[26] = {0};
+    for (char c : s) f[c - 'a']++;
+    priority_queue<int, vector<int>, greater<int>> q;
+    for (int i = 0; i < 26; i++)
+        if (f[i]) q.push(f[i]);
+    if (q.size() == 1) {
+        cout << s.size() << "\n";
+        return 0;
+    }
+    long long total = 0;
+    while (q.size() > 1) {
+        int a = q.top();
+        q.pop();
+        int b = q.top();
+        q.pop();
+        total += a + b;
+        q.push(a + b);
+    }
+    cout << total << "\n";
+    return 0;
+}
+## py
+import heapq
+from collections import Counter
+s = input().strip()
+q = list(Counter(s).values())
+heapq.heapify(q)
+total = len(s) if len(q) == 1 else 0
+while len(q) > 1:
+    a, b = heapq.heappop(q), heapq.heappop(q)
+    total += a + b
+    heapq.heappush(q, a + b)
+print(total)
+@@ C-042 | CR-01 | 2 | RSA の鍵と暗号 | 秘密鍵を求め，暗号化してから元に戻す | O(log n) | rsa | 5 | 2,4,8 | CR-01-001:小さい数で手で計算する:手計算の結果を確かめる;CR-01-002:復号で元に戻ることを証明する:証明した性質を実行で確かめる
+## q
+素数 $p\ne q$ と公開指数 $e$（$\gcd(e,(p-1)(q-1))=1$），平文 $m$（$0\le m<pq$）が与えられる。秘密指数 $d$（$ed\equiv1\pmod{(p-1)(q-1)}$，$0<d<(p-1)(q-1)$），暗号文 $c=m^e\bmod pq$，$c^d\bmod pq$ を求めよ。
+## in
+1行に $p\ q\ e\ m$（$pq<10^9$）。
+## out
+1行に $d\ c\ m'$。
+## sample
+11 17 7 88
+## edge
+61 53 17 65
+---
+3 11 3 0
+## hints
+$d$ は拡張ユークリッドの互除法で求まります（問題 C-007）。
+べき乗の余りはくり返し二乗法で（問題 C-006）。
+最後の値が $m$ に戻れば成功です。
+## exp
+2つの部品「逆元」と「べき乗の余り」を組み合わせるだけです。これは仕組みを学ぶための小さな例で，実際の RSA は 2048 ビット以上の $n$ を使い，平文に乱数を混ぜる詰め物（OAEP）も必要です。
+## cpp
+#include <iostream>
+using namespace std;
+typedef long long ll;
+
+ll inv(ll a, ll m) {
+    ll r0 = m, r1 = a, x0 = 0, x1 = 1;
+    while (r1 != 0) {
+        ll q = r0 / r1, t;
+        t = r0 - q * r1;
+        r0 = r1;
+        r1 = t;
+        t = x0 - q * x1;
+        x0 = x1;
+        x1 = t;
+    }
+    return (x0 % m + m) % m;
+}
+
+ll power(ll a, ll e, ll m) {
+    ll r = 1 % m;
+    a %= m;
+    while (e > 0) {
+        if (e & 1) r = r * a % m;
+        a = a * a % m;
+        e >>= 1;
+    }
+    return r;
+}
+
+int main() {
+    ll p, q, e, m;
+    cin >> p >> q >> e >> m;
+    ll n = p * q, phi = (p - 1) * (q - 1);
+    ll d = inv(e % phi, phi), c = power(m, e, n);
+    cout << d << " " << c << " " << power(c, d, n) << "\n";
+    return 0;
+}
+## py
+p, q, e, m = map(int, input().split())
+n, phi = p * q, (p - 1) * (q - 1)
+d = pow(e, -1, phi)
+c = pow(m, e, n)
+print(d, c, pow(c, d, n))
+@@ C-043 | IT-02 | 1 | ハミング符号で誤りを直す | シンドロームから誤りの位置を求める | O(1) | code7 | 7 | 7,7,7 | IT-02-001:シンドロームを手で計算する:計算の仕組みをコードにする;IT-02-002:最小距離と訂正できる数の関係を示す:1ビットの誤りなら必ず直せる
+## q
+(7,4) ハミング符号の受信語 $r_1r_2\cdots r_7$ がある。検査ビットは位置 1・2・4 にあり，次の3つの和がどれも偶数になるように作られている。
+位置 1,3,5,7 の和，位置 2,3,6,7 の和，位置 4,5,6,7 の和。
+誤りは高々1ビットとして，誤りの位置（無ければ0）と，訂正した後の情報ビット $r_3r_5r_6r_7$ を求めよ。
+## in
+1行に7文字の 0/1。
+## out
+1行に，誤りの位置と情報ビットを空白区切りで。
+## sample
+0110111
+## edge
+0000000
+---
+1111111
+---
+0000001
+## hints
+3つの和の偶奇を $s_1,s_2,s_4$ とします。
+位置 $i$ が誤ると，$i$ の2進表示で1になっている検査だけが奇数になります。
+だから誤りの位置は $s_1+2s_2+4s_4$。
+## exp
+1になっているビットの位置をすべて排他的論理和すると，そのままシンドロームになります。シンドロームが0なら誤りなし，そうでなければその位置を反転します。2ビットの誤りがあると，間違った位置を直してしまいます。
+## c
+#include <stdio.h>
+
+int main(void) {
+    char r[9];
+    scanf("%s", r + 1);
+    int syn = 0;
+    for (int i = 1; i <= 7; i++)
+        if (r[i] == '1') syn ^= i;
+    if (syn) r[syn] = r[syn] == '1' ? '0' : '1';
+    printf("%d %c%c%c%c\n", syn, r[3], r[5], r[6], r[7]);
+    return 0;
+}
+## py
+r = [0] + [int(c) for c in input().strip()]
+syn = 0
+for i in range(1, 8):
+    if r[i]:
+        syn ^= i
+if syn:
+    r[syn] ^= 1
+print(syn, ''.join(str(r[i]) for i in (3, 5, 6, 7)))

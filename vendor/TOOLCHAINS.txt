@@ -1,0 +1,6 @@
+Pyodide 314.0.8（CPython の WebAssembly 版）  MPL-2.0  https://github.com/pyodide/pyodide
+  同梱の CPython と標準ライブラリは PSF License。追加パッケージは入れていない。
+@yowasp/clang 22.0.0-git20695-13（LLVM/Clang/LLD の WebAssembly 版）  ISC  https://github.com/YoWASP/clang
+  LLVM は Apache-2.0 WITH LLVM-exception，wasi-libc は Apache-2.0/MIT など。
+  bundle.js の読み込み部分を gzip 用に書き換え，使わないヘッダーを除いた（tools/vendor_toolchains.mjs）。
+KaTeX  MIT（KATEX_LICENSE.txt）

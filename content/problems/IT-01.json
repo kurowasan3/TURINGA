@@ -1,0 +1,102 @@
+[
+ {
+  "id": "IT-01-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "IT-01",
+  "level": 1,
+  "minutes": 10,
+  "theme": "エントロピーと平均の符号長",
+  "topic": "エントロピーと平均の符号長",
+  "statement": {
+   "tex": "記号 $a,b,c,d$ がそれぞれ確率 $\\frac12,\\frac14,\\frac18,\\frac18$ で独立に現れる。\\begin{enumerate}\n\\item エントロピーは何ビットか。\n\\item ハフマン符号の平均の長さは何ビットか。\n\\item 確率が $0.9,\\ 0.1$ の2つの記号を1つずつ符号化すると，平均の長さは1ビットになる。2つずつまとめて（4種類の記号とみて）ハフマン符号にすると，もとの記号1つあたり何ビットになるか。\n\\item (3) の情報源のエントロピーは約何ビットか（有効数字3桁）。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $\\dfrac74$ (2) $\\dfrac74$ (3) $0.645$ (4) $0.469$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $\\frac12\\cdot1+\\frac14\\cdot2+\\frac18\\cdot3\\cdot2=\\boldsymbol{\\frac74}$。(2) 長さ $1,2,3,3$ で平均も $\\frac74$。確率が2のべきなのでエントロピーと一致する。(3) 確率 $0.81,0.09,0.09,0.01$。まとめる和は $0.1,\\ 0.19,\\ 1$ で合計 $1.29$。1記号あたり $\\boldsymbol{0.645}$。(4) $-0.9\\log_20.9-0.1\\log_20.1\\approx\\boldsymbol{0.469}$。まとめる個数を増やすと，この値にいくらでも近づけられるが，下回ることはできない（情報源符号化定理）。"
+   }
+  ],
+  "idea": {
+   "tex": "エントロピーは平均の符号長の下限。まとめるほど近づく。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 7/4\n(2) 7/4\n(3) 0.645\n(4) ≈0.469"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "エントロピー",
+   "ハフマン符号",
+   "情報源符号化",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "IT-01-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "IT-01",
+  "level": 2,
+  "minutes": 14,
+  "theme": "条件つきエントロピーと通信路容量",
+  "topic": "条件つきエントロピーと通信路容量",
+  "statement": {
+   "tex": "0と1を等しい確率で送り，確率 $p$ で反転する通信路（2元対称通信路）を考える。送信を $X$，受信を $Y$，$h(p)=-p\\log_2p-(1-p)\\log_2(1-p)$ とする。\\begin{enumerate}\n\\item $H(Y|X)$ を表す式を選べ。\n\\item 相互情報量 $I(X;Y)$ を表す式を選べ。\n\\item $p=\\frac12$ のときの容量を求めよ。\n\\item $p=0.11$ のとき容量は約 $0.5$ である。1000ビットの情報を誤りなく送るには，長い符号を使っても約何回以上の送信が要るか。\n\\item $p=1$ のときの容量を求めよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $h(p)$ (2) $1-h(p)$ (3) $0$ (4) $2000$ (5) $1$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $X$ が何であっても，$Y$ は確率 $p$ で反転するだけの不確かさをもつ。(2) $Y$ も等しい確率で0と1になり $H(Y)=1$。$I=H(Y)-H(Y|X)=1-h(p)$。入力を等しい確率にしたときが最大なので，これが容量である。(3) $h(\\frac12)=1$ で $\\boldsymbol0$。受信した値は送信と無関係になる。(4) $1000/0.5=\\boldsymbol{2000}$。(5) 必ず反転するなら，受信側で反転し直せば完全に分かる。$\\boldsymbol1$。"
+   }
+  ],
+  "idea": {
+   "tex": "情報量＝受け取る前の不確かさ−受け取った後の不確かさ。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 選択{ $h(p)$ | $1-h(p)$ | $p$ | $1$ }\n(2) 選択{ $1-h(p)$ | $h(p)$ | $1-p$ | $1-2p$ }\n(3) 0\n(4) 2000\n(5) 1"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "相互情報量",
+   "通信路容量",
+   "2元対称通信路",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

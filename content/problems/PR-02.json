@@ -1,0 +1,201 @@
+[
+ {
+  "id": "PR-02-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "PR-02",
+  "level": 1,
+  "minutes": 10,
+  "theme": "くり返し二乗法の不変条件",
+  "topic": "くり返し二乗法の不変条件",
+  "statement": {
+   "tex": "$r=1,\\ x=a,\\ e=b$（$b\\ge0$ の整数）から始め，$e>0$ の間「$e$ が奇数なら $r\\leftarrow rx$。次に $x\\leftarrow x^2$，$e\\leftarrow\\lfloor e/2\\rfloor$」をくり返す。\\begin{enumerate}\n\\item $r\\,x^e=a^b$ がループ不変条件であることを証明し，終了時に $r=a^b$ となることを示せ。\n\\item $b=13$ のとき，掛け算（2乗を含む）の回数を求めよ。\n\\item くり返しの回数を $b\\ge1$ で表す式を選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) 解説のとおり (2) $7$ (3) $\\lfloor\\log_2b\\rfloor+1$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 初期化：$1\\cdot a^b=a^b$。維持：$e=2m$ なら $r\\,x^{2m}=r(x^2)^m$。$e=2m+1$ なら $r\\,x^{2m+1}=(rx)(x^2)^m$。どちらも更新後の $r\\,x^e$ に等しい。終了：$e$ は毎回減るので必ず0になり，そのとき $r\\,x^0=r=a^b$。\n\n(2) $13=1101_{(2)}$。くり返しは4回で2乗が4回，奇数になるのは3回で掛け算が3回。合計 $\\boldsymbol7$ 回（最後の2乗は使わないので省くこともできる）。\n\n(3) $b$ の2進数の桁数に等しい。"
+   }
+  ],
+  "idea": {
+   "tex": "「まだ掛けていない分」を x^e として不変条件に入れる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：偶数・奇数の場合分けで r·x^e が変わらないことを示し，終了時 e=0 を使ったか。\n(2) 7\n(3) 選択{ $\\lfloor\\log_2 b\\rfloor+1$ | $\\lfloor b/2\\rfloor$ | $\\lceil\\sqrt b\\rceil$ | $b$ の2進数の 1 の個数 }"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "くり返し二乗法",
+   "ループ不変条件",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "PR-02-003",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "PR-02",
+  "level": 1,
+  "minutes": 10,
+  "theme": "ハノイの塔の最小の手数",
+  "topic": "ハノイの塔の最小の手数",
+  "statement": {
+   "tex": "円盤 $n$ 枚のハノイの塔の最小の手数を $T(n)$ とする。\\begin{enumerate}\n\\item $T(n)\\ge2T(n-1)+1$ であることを証明せよ。\n\\item $T(n)=2^n-1$ を導け。\n\\item 1秒に1手動かすとき，$n=20$ は何日かかるか（有効数字3桁）。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1)(2) 解説のとおり (3) 約 $12.1$ 日"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) いちばん大きい円盤は少なくとも1回動く。最初に動く瞬間，残りの $n-1$ 枚はすべて，それが今ある棒でも動かす先でもない1本の棒に積まれている。そこまでに少なくとも $T(n-1)$ 手。最後に動いた後も，$n-1$ 枚が1本にまとまった状態から目的の棒へ移すのに少なくとも $T(n-1)$ 手。大きい円盤自身の1手以上と合わせて示された。\n\n(2) 再帰の手順が $2T(n-1)+1$ 手で実現するので等号が成り立つ。$T(n)+1=2(T(n-1)+1)$，$T(0)=0$ から $T(n)+1=2^n$。\n\n(3) $2^{20}-1=1048575$ 秒 $=1048575/86400\\approx\\boldsymbol{12.1}$ 日。"
+   }
+  ],
+  "idea": {
+   "tex": "下界（どんな手順でも）と上界（この手順なら）をそろえる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：いちばん大きい円盤が動く瞬間に，残りの n−1 枚がどこにあるかを述べたか。\n(2) 証明：等号が成り立つ手順を示し，漸化式を解いたか。\n(3) ≈12.1"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "再帰",
+   "ハノイの塔",
+   "下界",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "PR-02-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "PR-02",
+  "level": 2,
+  "minutes": 15,
+  "theme": "ユークリッドの互除法",
+  "topic": "ユークリッドの互除法",
+  "statement": {
+   "tex": "$a\\ge b\\ge1$ に対して，$(a,b)$ を $(b,\\ a\\bmod b)$ に置き換えることを $b=0$ になるまでくり返す。\\begin{enumerate}\n\\item $b>0$ のとき $\\gcd(a,b)=\\gcd(b,a\\bmod b)$ を証明せよ。\n\\item くり返しの回数が $k\\ge1$ 回なら $b\\ge F_{k+1}$ であることを証明せよ（$F_1=F_2=1$）。ただし $a>b$ とする。\n\\item $b\\le100$，$a>b$ のとき，回数の最大値を求めよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1)(2) 解説のとおり (3) $10$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $a=qb+r$（$r=a\\bmod b$）とする。$d$ が $a,b$ を割り切れば $r=a-qb$ も割り切る。逆に $d$ が $b,r$ を割り切れば $a=qb+r$ も割り切る。公約数の集合が同じなので，最大のものも等しい。\n\n(2) 「$k$ 回かかるなら $b\\ge F_{k+1}$ かつ $a\\ge F_{k+2}$」を帰納法で示す。$k=1$：$b\\ge1=F_2$，$a>b$ より $a\\ge2=F_3$。$k\\ge2$：1回進んだ $(b,r)$ は $k-1$ 回かかり，$b>r\\ge1$ なので，仮定から $r\\ge F_k,\\ b\\ge F_{k+1}$。$a\\ge b$ の商は1以上だから $a\\ge b+r\\ge F_{k+1}+F_k=F_{k+2}$。\n\n(3) $F_{11}=89\\le100<144=F_{12}$。$F_{k+1}\\le100$ から $k\\le10$。$a=144,\\ b=89$ で実際に $\\boldsymbol{10}$ 回かかる。フィボナッチ数は指数的に増えるので，回数は $O(\\log b)$。"
+   }
+  ],
+  "idea": {
+   "tex": "公約数の集合が変わらない（不変量）。最悪はフィボナッチ数。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：公約数の集合が等しいことを両方向で示したか。\n(2) 証明：a についての不等式も一緒に帰納法に入れたか。a ≥ b + r を使ったか。\n(3) 10"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "ユークリッドの互除法",
+   "不変量",
+   "数学的帰納法",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "PR-02-004",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "PR-02",
+  "level": 2,
+  "minutes": 12,
+  "theme": "カダネの方法の正しさ",
+  "topic": "カダネの方法の正しさ",
+  "statement": {
+   "tex": "整数の列 $a_1,\\dots,a_n$（$n\\ge1$）に対し，$e\\leftarrow a_1,\\ b\\leftarrow a_1$ とし，$i=2,\\dots,n$ の順に $e\\leftarrow\\max(e+a_i,\\ a_i)$，$b\\leftarrow\\max(b,e)$ とする。\\begin{enumerate}\n\\item $i$ まで処理した後の $e$ が「$a_i$ で終わる連続部分の和の最大値」，$b$ が「$a_1,\\dots,a_i$ の空でない連続部分の和の最大値」であることを証明せよ。\n\\item 列 $-2,1,-3,4,-1,2,1,-5,4$ の答えを求めよ。\n\\item 空でない連続部分の選び方の個数を $n$ で表せ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) 解説のとおり (2) $6$ (3) $\\dfrac{n(n+1)}2$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $i=1$ では明らか。$i-1$ まで正しいとする。$a_i$ で終わる連続部分は，$a_i$ だけか，$a_{i-1}$ で終わる空でない連続部分に $a_i$ を付けたもの。後者の最大は（$a_{i-1}$ で終わるものの最大値）$+a_i=e+a_i$。よって $e$ の更新は正しい。$a_1..a_i$ の連続部分は，$a_i$ で終わるものと，$a_1..a_{i-1}$ の中のものに分かれるので，$b$ の更新も正しい。\n\n(2) $e$ は $-2,1,-2,4,3,5,6,1,5$ と変わり，最大は $\\boldsymbol6$（$4,-1,2,1$）。\n\n(3) 始まりと終わりの選び方で $\\boldsymbol{n(n+1)/2}$。すべてを調べると $\\Omega(n^2)$ かかるものを，$O(n)$ で済ませている。"
+   }
+  ],
+  "idea": {
+   "tex": "「i で終わるもの」に限った値を一緒に持ち歩く。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：a_i で終わるものを「a_i だけ」と「前につなぐ」に分けたか。b については「a_i で終わる・終わらない」に分けたか。\n(2) 6\n(3) n(n+1)/2"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "動的計画法",
+   "ループ不変条件",
+   "最大部分和",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

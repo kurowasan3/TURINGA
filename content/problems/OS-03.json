@@ -1,0 +1,153 @@
+[
+ {
+  "id": "OS-03-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "OS-03",
+  "level": 1,
+  "minutes": 10,
+  "theme": "ページ表の大きさ",
+  "topic": "ページ表の大きさ",
+  "statement": {
+   "tex": "仮想アドレス32ビット，ページの大きさ $4\\,\\mathrm{KiB}$，ページ表の1項目4バイトとする。\\begin{enumerate}\n\\item ページ内の位置を表すビット数を求めよ。\n\\item 1段のページ表の大きさは何 MiB か。\n\\item 10ビット・10ビットに分けた2段のページ表で，連続した $4\\,\\mathrm{MiB}$（境界にそろっている）だけを使うプロセスのページ表は，合計で何 KiB か。\n\\item TLB のヒット率 $98\\%$，TLB は $1\\,\\mathrm{ns}$，メモリは $100\\,\\mathrm{ns}$，2段のページ表のとき，1回のメモリアクセスの平均時間は何 ns か（キャッシュはないとする）。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $12$ (2) $4$ (3) $8$ (4) $105$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $4096=2^{12}$。(2) ページは $2^{20}$ 個，$2^{20}\\times4=4\\,\\mathrm{MiB}$。プロセスごとに要るので大きい。(3) 1段めの表1枚（$2^{10}\\times4=4\\,\\mathrm{KiB}$）と，2段めの表1枚で $\\boldsymbol8\\,\\mathrm{KiB}$。使わない範囲の2段めを作らずに済む。(4) ヒットなら $1+100$，ミスなら表を2回読むので $1+200+100$。$101+0.02\\times200=\\boldsymbol{105}\\,\\mathrm{ns}$。"
+   }
+  ],
+  "idea": {
+   "tex": "段に分けると，使わない部分の表を省ける。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 12\n(2) 4\n(3) 8\n(4) 105"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "仮想記憶",
+   "ページ表",
+   "TLB",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "OS-03-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "OS-03",
+  "level": 1,
+  "minutes": 10,
+  "theme": "ページ置き換えを手で追う",
+  "topic": "ページ置き換えを手で追う",
+  "statement": {
+   "tex": "主記憶の枠が3つ（最初は空）で，参照列 $1,2,3,4,1,2,5,1,2,3,4,5$ を処理する。\\begin{enumerate}\n\\item FIFO のページフォルトの回数を求めよ。\n\\item LRU のページフォルトの回数を求めよ。\n\\item 最適（いちばん先まで使わないものを追い出す）のページフォルトの回数を求めよ。\n\\item 枠を4つにしたときの FIFO のページフォルトの回数を求めよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $9$ (2) $10$ (3) $7$ (4) $10$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 1,2,3,4,1,2,5 で7回，1,2 はヒット，3,4 で2回，5 はヒット。合計 $\\boldsymbol9$。(2) 1,2,3,4,1,2,5 で7回，1,2 はヒット，3,4,5 で3回。合計 $\\boldsymbol{10}$。(3) 1,2,3，4（3を追い出す），1，2 ヒット，5（4を追い出す），1，2 ヒット，3，4 で2回，5 ヒット。合計 $\\boldsymbol7$。(4) 1,2,3,4 で4回，1，2 ヒット，5,1,2,3,4,5 で6回。合計 $\\boldsymbol{10}$。枠を増やしたのに増えた（ベラディの異常）。"
+   }
+  ],
+  "idea": {
+   "tex": "FIFO は枠を増やすと悪くなることがある。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 9\n(2) 10\n(3) 7\n(4) 10"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "ページ置き換え",
+   "FIFO",
+   "LRU",
+   "ベラディの異常",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "OS-03-003",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "OS-03",
+  "level": 3,
+  "minutes": 15,
+  "theme": "LRU でベラディの異常が起きないこと",
+  "topic": "LRU でベラディの異常が起きないこと",
+  "statement": {
+   "tex": "同じ参照列を，枠が $k$ 個のときと $k+1$ 個のときに（どちらも空から始めて）処理する。時刻 $t$ の後に主記憶にあるページの集合を $M_k(t)$ とする。\\begin{enumerate}\n\\item LRU では，すべての $t$ で $M_k(t)\\subseteq M_{k+1}(t)$ であることを証明せよ。\n\\item (1) から，LRU では枠を増やしてもページフォルトが増えないことを示せ。\n\\item 参照列 $1,2,3,1,2,3,\\dots$（$3m$ 回，$m\\ge1$）を枠2つの LRU で処理するときのフォルトの回数を $m$ で表せ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1)(2) 解説のとおり (3) $3m$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) LRU で主記憶にあるのは，いつも「最後に参照されたのが新しい順に数えて先頭の $k$ 個の異なるページ」である（まだ $k$ 種類に達しなければ全部）。実際，参照したページは先頭に来て，あふれたときに追い出すのは最も古いものなので，帰納法でこの形が保たれる。この順番は枠の数によらず参照列だけで決まるので，先頭の $k$ 個は先頭の $k+1$ 個に含まれる。\n\n(2) 時刻 $t+1$ に参照するページが $M_{k+1}(t)$ になければ $M_k(t)$ にもない。だから $k+1$ 枠でフォルトする時刻では，$k$ 枠でも必ずフォルトする。\n\n(3) 次に要るページは，いつも直前に追い出されたものになり，全部フォルトする。$\\boldsymbol{3m}$ 回。1周がわずかに入りきらないループは LRU の最悪の場合である。"
+   }
+  ],
+  "idea": {
+   "tex": "枠の数によらない1本の順番があり，その先頭 k 個を持つ（スタック性）。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：主記憶の中身が「最近使った順の先頭 k 個」であることを述べ，その順番が k によらないことを使ったか。\n(2) 証明：k+1 枠でフォルトするなら k 枠でもフォルトする，という形で示したか。\n(3) 3m"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "LRU",
+   "ページ置き換え",
+   "スタックアルゴリズム",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

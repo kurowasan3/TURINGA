@@ -1,0 +1,102 @@
+[
+ {
+  "id": "DM-03-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DM-03",
+  "level": 1,
+  "minutes": 8,
+  "theme": "鳩の巣原理とハッシュの衝突",
+  "topic": "鳩の巣原理とハッシュの衝突",
+  "statement": {
+   "tex": "\\begin{enumerate}\n\\item 要素が何個あれば，大きさ $m$ のハッシュ表で必ず衝突が起きるか。$m$ で表せ。\n\\item 1000個のキーを大きさ 64 の表に入れる。あるマスには必ず何個以上のキーが入るか。最も良い下限を求めよ。\n\\item 入力ファイルを必ず1ビット以上短くする，可逆な圧縮プログラムは存在しない。$n$ ビット以下のファイルのうち，$n$ ビット未満のもの（空を含む）は何個あるか。$n$ で表せ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $m+1$ (2) $16$ (3) $2^n-1$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 鳩の巣原理から $\\boldsymbol{m+1}$ 個。どんなに良いハッシュ関数でも避けられない。\n\n(2) どのマスも15個以下なら合計は $64\\times15=960<1000$ で足りない。よって $\\lceil1000/64\\rceil=\\boldsymbol{16}$。\n\n(3) $1+2+\\dots+2^{n-1}=\\boldsymbol{2^n-1}$ 個。ちょうど $n$ ビットのファイルは $2^n$ 個あるので，すべてを $n$ ビット未満にすると必ず2つが同じ出力になり，元に戻せない。"
+   }
+  ],
+  "idea": {
+   "tex": "入れ物より入れるものが多ければ，どこかで重なる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) m+1\n(2) 16\n(3) 2^n-1"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "鳩の巣原理",
+   "ハッシュ",
+   "圧縮",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "DM-03-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DM-03",
+  "level": 2,
+  "minutes": 12,
+  "theme": "期待値の線形性：乱択の解析",
+  "topic": "期待値の線形性：乱択の解析",
+  "statement": {
+   "tex": "$1,\\dots,n$ をでたらめに並べ替えた列を左から見て，「これまでの最大値」を更新した回数を $X$ とする（最初の1個も更新に数える）。\\begin{enumerate}\n\\item $k$ 番目の要素で更新が起きる確率を求めよ。\n\\item $n=4$ のとき $E[X]$ を求めよ。\n\\item $n$ が大きいとき $E[X]$ の増え方として正しいものを選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $\\dfrac1k$ (2) $\\dfrac{25}{12}$ (3) $\\Theta(\\log n)$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 最初の $k$ 個の中の最大のものが $k$ 番目にある確率で，どの位置も同じ確率だから $\\boldsymbol{1/k}$。\n\n(2) $k$ 番目で更新すれば1，しなければ0の変数 $X_k$ を使うと $X=\\sum X_k$。期待値は（独立かどうかに関係なく）足せるので $E[X]=1+\\frac12+\\frac13+\\frac14=\\boldsymbol{\\frac{25}{12}}$。\n\n(3) 調和数 $H_n=\\ln n+O(1)$ なので $\\Theta(\\log n)$。「最大値を更新したときだけ重い処理をする」プログラムは，入力がでたらめなら重い処理が平均 $O(\\log n)$ 回しか起きない。"
+   }
+  ],
+  "idea": {
+   "tex": "指示変数に分けて期待値を足す。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 1/k\n(2) 25/12\n(3) 選択{ $\\Theta(\\log n)$ | $\\Theta(\\sqrt n)$ | $\\Theta(n)$ | $\\Theta(1)$ }"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "確率",
+   "期待値の線形性",
+   "乱択アルゴリズム",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

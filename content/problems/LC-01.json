@@ -1,0 +1,152 @@
+[
+ {
+  "id": "LC-01-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "LC-01",
+  "level": 0,
+  "minutes": 8,
+  "theme": "論理式の簡単化",
+  "topic": "論理式の簡単化",
+  "statement": {
+   "tex": "積を $AB$，和を $A+B$，否定を $\\overline A$ と書く。\\begin{enumerate}\n\\item 3入力の多数決（2つ以上が1なら1）を表す最も簡単な積和形を選べ。\n\\item $F=\\overline A\\,\\overline B+\\overline AB+AB$ を簡単にした式を選べ。\n\\item $n$ 入力1出力の真理値表の行の数を $n$ で表せ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $AB+BC+CA$ (2) $\\overline A+B$ (3) $2^n$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 1になるのは $110,101,011,111$。$111$ は重ねて使ってよいので，$AB,\\ CA,\\ BC$ の3つにまとまる。(2) $\\overline A(\\overline B+B)+AB=\\overline A+AB=\\overline A+B$（$X+\\overline XY=X+Y$）。これは $A\\Rightarrow B$ を表す。(3) $\\boldsymbol{2^n}$ 行。だから入力が増えると，真理値表を書き切る方法はすぐに使えなくなる。"
+   }
+  ],
+  "idea": {
+   "tex": "となり合う1をまとめる。同じ項は何度使ってもよい。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 選択{ $AB+BC+CA$ | $A+B+C$ | $ABC$ | $A\\oplus B\\oplus C$ }\n(2) 選択{ $\\overline A+B$ | $A+\\overline B$ | $\\overline A\\,\\overline B$ | $A\\oplus B$ }\n(3) 2^n"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "ブール代数",
+   "簡単化",
+   "カルノー図",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "LC-01-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "LC-01",
+  "level": 1,
+  "minutes": 10,
+  "theme": "NAND の完全性",
+  "topic": "NAND の完全性",
+  "statement": {
+   "tex": "2入力 NAND を $A\\uparrow B=\\overline{AB}$ と書く。\\begin{enumerate}\n\\item NAND だけで NOT・AND・OR が作れることを示せ。\n\\item 2入力の XOR を2入力 NAND だけで作るのに必要な最小の個数を求めよ。\n\\item AND と OR だけ（定数0，1も使ってよい）では NOT が作れないことを証明せよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) 解説のとおり (2) $4$ (3) 解説のとおり"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $\\overline A=A\\uparrow A$。$AB=\\overline{A\\uparrow B}=(A\\uparrow B)\\uparrow(A\\uparrow B)$。$A+B=\\overline{\\overline A\\,\\overline B}=(A\\uparrow A)\\uparrow(B\\uparrow B)$。どの論理関数も NOT・AND・OR で書けるので，NAND だけですべてが書ける。\n\n(2) $M=A\\uparrow B$ として $(A\\uparrow M)\\uparrow(B\\uparrow M)$ の $\\boldsymbol4$ 個（3個以下では作れないことが知られている）。\n\n(3) AND・OR・定数はどれも単調（入力のどれかを0から1に変えても，出力が1から0に変わらない）。単調な関数を組み合わせても単調である。NOT は単調でないので作れない。"
+   }
+  ],
+  "idea": {
+   "tex": "作れることは構成で，作れないことは保たれる性質で示す。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：3つとも NAND だけの式で書いたか。\n(2) 4\n(3) 証明：AND と OR が単調であることと，組み合わせても単調が保たれることを述べたか。"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "NAND",
+   "完全性",
+   "単調関数",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "LC-01-003",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "LC-01",
+  "level": 2,
+  "minutes": 12,
+  "theme": "加算器の遅延",
+  "topic": "加算器の遅延",
+  "statement": {
+   "tex": "ゲート1つの遅延を1とし，全加算器を「$S=A\\oplus B\\oplus C$ は入力から2，桁上げ $C_{out}=AB+(A\\oplus B)C$」で作る。XOR・AND・OR の遅延はどれも1とする。\\begin{enumerate}\n\\item 桁上げ伝播加算器で，桁上げが1桁を通るのにかかる遅延（$C$ から $C_{out}$ まで）を求めよ。\n\\item $n$ ビットの桁上げ伝播加算器（最下位の桁上げ入力も全加算器で受ける）で，最上位の $C_{out}$ が決まるまでの最悪の遅延を $n$ で表せ。\n\\item 桁上げ先見の考え方で，桁上げを木の形に計算したときの遅延の増え方を選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $2$ (2) $2n+1$ (3) $\\Theta(\\log n)$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) AND と OR の $\\boldsymbol2$ 段。(2) はじめに $A\\oplus B$ で1，その後 $n$ 桁で2ずつなので $\\boldsymbol{2n+1}$。すべての桁の $A\\oplus B$ は同時に計算できる。(3) 各桁の「桁上げを生む $g=AB$」「通す $p=A\\oplus B$」の組は，$(g,p)\\circ(g^\\prime,p^\\prime)=(g+pg^\\prime,\\ pp^\\prime)$ という結合法則をみたす演算でまとめられる。結合法則があれば木の形で計算でき，段数は $\\log n$ になる。"
+   }
+  ],
+  "idea": {
+   "tex": "順に伝えると n 段，結合法則があれば木にして log n 段。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 2\n(2) 2n+1\n(3) 選択{ $\\Theta(\\log n)$ | $\\Theta(n)$ | $\\Theta(1)$ | $\\Theta(\\sqrt n)$ }"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "加算器",
+   "遅延",
+   "桁上げ先見",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

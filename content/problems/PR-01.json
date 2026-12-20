@@ -1,0 +1,152 @@
+[
+ {
+  "id": "PR-01-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "PR-01",
+  "level": 0,
+  "minutes": 7,
+  "theme": "ポインタの計算",
+  "topic": "ポインタの計算",
+  "statement": {
+   "tex": "C で int a[5] = {10, 20, 30, 40, 50}; int *p = a + 1; とする。int は4バイト，a の先頭の番地は $1000$ とする。\\begin{enumerate}\n\\item $p$ の値（番地）を求めよ。\n\\item $*(p+2)$ の値を求めよ。\n\\item $\\&a[4]-p$ の値を求めよ。\n\\item 関数の中で引数 int b[] に sizeof を使ったときの値の意味を選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $1004$ (2) $40$ (3) $3$ (4) ポインタの大きさ"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) ポインタに1を足すと，番地は要素1つ分（4バイト）進む。$1000+4=\\boldsymbol{1004}$。(2) $a[3]=\\boldsymbol{40}$。(3) ポインタどうしの引き算は要素の個数で数える。番地の差は $1016-1004=12$ だが，答えは $\\boldsymbol3$。(4) 引数の配列はポインタとして渡されるので，配列の要素数は分からない。だから要素数を別の引数で渡す。"
+   }
+  ],
+  "idea": {
+   "tex": "ポインタの足し算・引き算は，要素の大きさが単位。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 1004\n(2) 40\n(3) 3\n(4) 選択{ ポインタの大きさ | 配列全体の大きさ | 配列の要素の数 | int の大きさ }"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "ポインタ",
+   "配列",
+   "C言語",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "PR-01-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "PR-01",
+  "level": 1,
+  "minutes": 8,
+  "theme": "メモリのまちがいを見分ける",
+  "topic": "メモリのまちがいを見分ける",
+  "statement": {
+   "tex": "次の C のコードで起きるまちがいの名前を選べ（malloc は成功するものとする）。\\begin{enumerate}\n\\item int *p = malloc(8); p = malloc(16); free(p);\n\\item int *p = malloc(8); free(p); printf(\"\\%d\", p[0]);\n\\item int *f(void) \\{ int x = 1; return \\&x; \\} の戻り値を使う\n\\item char s[5]; strcpy(s, \"hello\");\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) メモリリーク (2) 解放後の使用 (3) 寿命の切れた変数への参照 (4) バッファオーバーフロー"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 最初の8バイトを指すものが無くなり，解放できなくなる。(2) 解放した領域を読んでいる。たまたま元の値が読めることもあるが，動作は決まっていない。(3) x はスタックの枠と一緒に消えるので，呼び出し元で使うのは誤り。(4) 文字5つに終端の 0  を足して6バイト要るので，1バイトはみ出す。どれもコンパイルは通るので，実行時の検査（この実行系やアドレスサニタイザ）で見つける。"
+   }
+  ],
+  "idea": {
+   "tex": "確保・寿命・範囲の3つを確かめる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 選択{ メモリリーク | 解放後の使用 | 二重解放 | バッファオーバーフロー }\n(2) 選択{ 解放後の使用 | メモリリーク | 二重解放 | 寿命の切れた変数への参照 }\n(3) 選択{ 寿命の切れた変数への参照 | メモリリーク | 二重解放 | バッファオーバーフロー }\n(4) 選択{ バッファオーバーフロー | 解放後の使用 | メモリリーク | 二重解放 }"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "メモリ",
+   "ポインタ",
+   "バグ",
+   "選択"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "PR-01-003",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "PR-01",
+  "level": 1,
+  "minutes": 8,
+  "theme": "スタックに要る大きさ",
+  "topic": "スタックに要る大きさ",
+  "statement": {
+   "tex": "再帰関数 $f(n)$ は $n>0$ のとき $f(n-1)$ を1回，$n=0$ では呼び出さずに戻る。1回の呼び出しでスタックを48バイト使い，スタックの大きさは $8\\,\\mathrm{MiB}=2^{23}$ バイトとする（ほかの使用は無視する）。\\begin{enumerate}\n\\item あふれずに計算できる最大の $n$ を求めよ。\n\\item $g(n)$ が $g(n-1)$ を2回呼び出す（順に）とき，スタックの深さの最大値（$g$ の枠の数）を $n$ で表せ。\n\\item $g(n)$ の呼び出しの総数を $n$ で表せ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $174761$ (2) $n+1$ (3) $2^{n+1}-1$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 枠は $n+1$ 個要る。$2^{23}/48=174762.67$ なので $n+1\\le174762$，$n\\le\\boldsymbol{174761}$。(2) 1つ目の呼び出しが戻って枠が消えてから2つ目を呼ぶので，同時にあるのは $g(n),g(n-1),\\dots,g(0)$ の $\\boldsymbol{n+1}$ 個。(3) 呼び出しの木は完全二分木で $\\boldsymbol{2^{n+1}-1}$。時間は木の大きさ，メモリは木の深さで決まる。"
+   }
+  ],
+  "idea": {
+   "tex": "時間は呼び出しの木の大きさ，スタックは木の深さ。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 174761\n(2) n+1\n(3) 2^(n+1)-1"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "再帰",
+   "スタック",
+   "計算量",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

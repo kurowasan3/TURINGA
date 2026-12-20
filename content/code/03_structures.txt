@@ -1,0 +1,833 @@
+@@ C-024 | DS-01 | 0 | かっこの対応 | スタックで，入れ子が正しいか調べる | O(n) | paren | 8 | 16,64,256,1024,4096 | TC-02-001:かっこの言語の文法を考える:文法で定めた言語をプログラムで認識する
+## q
+`(` `)` `[` `]` `{` `}` だけからなる文字列が，正しく対応しているか判定せよ。正しくないときは，最初に誤りが分かる位置（左から1から数える）を答えよ。閉じないまま終わるときの位置は「長さ＋1」とする。
+## in
+1行に文字列。
+## out
+正しければ `OK`，そうでなければ位置。
+## sample
+([]{})
+## edge
+(
+---
+)
+---
+([)]
+---
+(()
+## hints
+いちばん最後に開いたかっこが，最初に閉じられるべきものです。
+開くかっこを積み，閉じるかっこが来たらいちばん上と比べます。
+空のスタックから取り出そうとしたときも誤りです。
+## exp
+スタックには「まだ閉じていない開くかっこ」が，開いた順に入っています。閉じるかっこは必ずいちばん上と組になるので，1文字につき定数の手間で済みます。
+## c
+#include <stdio.h>
+
+int main(void) {
+    char s[5001], st[5001];
+    int top = 0;
+    scanf("%s", s);
+    int i;
+    for (i = 0; s[i]; i++) {
+        char c = s[i];
+        if (c == '(' || c == '[' || c == '{') st[top++] = c;
+        else {
+            char want = c == ')' ? '(' : c == ']' ? '[' : '{';
+            if (top == 0 || st[top - 1] != want) {
+                printf("%d\n", i + 1);
+                return 0;
+            }
+            top--;
+        }
+    }
+    if (top == 0) printf("OK\n");
+    else printf("%d\n", i + 1);
+    return 0;
+}
+## py
+s = input().strip()
+pair = {')': '(', ']': '[', '}': '{'}
+st = []
+ans = None
+for i, c in enumerate(s, 1):
+    if c in '([{':
+        st.append(c)
+    elif not st or st.pop() != pair[c]:
+        ans = i
+        break
+if ans is None:
+    ans = len(s) + 1 if st else 'OK'
+print(ans)
+@@ C-025 | DS-01 | 1 | 2つのスタックで作るキュー | 1回あたりの償却の手間は定数 | 償却 O(1) | queue | 8 | 16,64,256,1024,4096 | DS-01-001:ポテンシャル法で償却 O(1) を示す:要素を移した回数を実際に数える
+## q
+スタックを2つだけ使ってキューを作る。`push x` は入力用スタックに積む。`pop` は，出力用スタックが空なら入力用スタックの要素をすべて移してから，出力用スタックのいちばん上を取り出す。各 `pop` の結果と，最後に「移した要素の延べ個数」を出力せよ。`pop` のときキューは空でない。
+## in
+1行目に操作の数 $n$。続く $n$ 行に `push x` か `pop`。
+## out
+`pop` ごとに取り出した値を1行ずつ。最後の行に移した延べ個数。
+## sample
+6
+push 1
+push 2
+pop
+push 3
+pop
+pop
+## edge
+1
+push 5
+---
+2
+push 5
+pop
+## hints
+スタックの中身を別のスタックへ移すと，順番が逆になります。
+出力用が空のときだけ移します。空でないのに移すと順番が壊れます。
+1つの要素は，一生のあいだに何回移されるでしょう。
+## exp
+どの要素も，入力用に積む・移す・取り出すが1回ずつなので，$n$ 回の操作の手間は合計 $O(n)$。1回の `pop` が $O(n)$ になることはあっても，ならせば定数です。
+## cpp
+#include <iostream>
+#include <stack>
+#include <string>
+using namespace std;
+
+int main() {
+    int n, moved = 0;
+    cin >> n;
+    stack<int> in, out;
+    for (int i = 0; i < n; i++) {
+        string op;
+        cin >> op;
+        if (op == "push") {
+            int x;
+            cin >> x;
+            in.push(x);
+        } else {
+            if (out.empty()) {
+                while (!in.empty()) {
+                    out.push(in.top());
+                    in.pop();
+                    moved++;
+                }
+            }
+            cout << out.top() << "\n";
+            out.pop();
+        }
+    }
+    cout << moved << "\n";
+    return 0;
+}
+## py
+n = int(input())
+a, b = [], []
+moved = 0
+for _ in range(n):
+    op = input().split()
+    if op[0] == 'push':
+        a.append(int(op[1]))
+    else:
+        if not b:
+            while a:
+                b.append(a.pop())
+                moved += 1
+        print(b.pop())
+print(moved)
+@@ C-026 | PR-01 | 2 | 連結リストを k 個ずつ反転 | ポインタのつなぎ替え | O(n) | listk | 8 | 16,64,256,1024 | PR-01-001:番地とポインタの計算を確かめる:ポインタのつなぎ替えを図で追う
+## q
+$n$ 個の整数を単方向の連結リストに入れ，先頭から $k$ 個ずつの組に分けて，各組の中の並びを逆にする。最後の組が $k$ 個に満たないときは，そのままにする。新しい節点は作らず，つなぎ替えだけで行うこと（C なら使った領域を最後に解放する）。
+## in
+1行目に $n\ k$。2行目に $n$ 個の整数。
+## out
+結果を空白区切りで1行に。
+## sample
+7 3
+1 2 3 4 5 6 7
+## edge
+1 1
+5
+---
+4 4
+1 2 3 4
+## hints
+まず，リスト全体を逆にする3つのポインタ `prev, cur, next` の動きを図にします。
+組の先頭は，反転の後には組の末尾になります。
+先頭の前に「番兵」の節点を1つ置くと，最初の組を特別扱いせずに済みます。
+## exp
+組ごとに，$k$ 個あるかを先に確かめてから反転します。反転の後，前の組の末尾を新しい先頭につなぎ，元の先頭を次の組につなぎます。「メモリ」の画面で，つなぎ替えの途中にどの節点からもたどれない部分ができないか（失われないか）を確かめてください。
+## c
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct Node {
+    int val;
+    struct Node *next;
+} Node;
+
+int main(void) {
+    int n, k;
+    scanf("%d %d", &n, &k);
+    Node head = {0, NULL}, *tail = &head;
+    for (int i = 0; i < n; i++) {
+        Node *p = malloc(sizeof(Node));
+        scanf("%d", &p->val);
+        p->next = NULL;
+        tail->next = p;
+        tail = p;
+    }
+    Node *before = &head;
+    while (1) {
+        Node *p = before;
+        int c = 0;
+        while (c < k && p->next) {
+            p = p->next;
+            c++;
+        }
+        if (c < k) break;
+        Node *first = before->next, *prev = p->next, *cur = first;
+        for (int i = 0; i < k; i++) {
+            Node *next = cur->next;
+            cur->next = prev;
+            prev = cur;
+            cur = next;
+        }
+        before->next = prev;
+        before = first;
+    }
+    for (Node *p = head.next; p;) {
+        Node *next = p->next;
+        printf("%d%s", p->val, next ? " " : "\n");
+        free(p);
+        p = next;
+    }
+    return 0;
+}
+## py
+class Node:
+    def __init__(self, val, next=None):
+        self.val = val
+        self.next = next
+
+n, k = map(int, input().split())
+head = tail = Node(0)
+for x in map(int, input().split()):
+    tail.next = Node(x)
+    tail = tail.next
+before = head
+while True:
+    p, c = before, 0
+    while c < k and p.next:
+        p = p.next
+        c += 1
+    if c < k:
+        break
+    first = before.next
+    prev, cur = p.next, first
+    for _ in range(k):
+        cur.next, prev, cur = prev, cur, cur.next
+    before.next = prev
+    before = first
+out = []
+p = head.next
+while p:
+    out.append(p.val)
+    p = p.next
+print(*out)
+@@ C-027 | DS-02 | 2 | ヒープを作る | 下から順に沈めて，最大ヒープを O(n) で作る | O(n) | ints | 7 | 16,64,256,1024,4096 | DS-02-002:下から作ると O(n) になることを示す:交換の回数が n より小さいことを見る
+## q
+配列 $a_0,\dots,a_{n-1}$ を最大ヒープにする。$i=\lfloor n/2\rfloor-1,\dots,1,0$ の順に，$a_i$ を「大きい方の子が自分より大きければ入れ替える（左右が等しければ左）」ことをくり返して沈める。できた配列と，入れ替えの回数を出力せよ。
+## in
+1行目に $n$。2行目に $n$ 個の整数。
+## out
+1行目に配列。2行目に入れ替えの回数。
+## sample
+7
+3 1 4 1 5 9 2
+## edge
+1
+1
+---
+5
+5 4 3 2 1
+---
+6
+1 2 3 4 5 6
+## hints
+$a_i$ の子は $a_{2i+1}$ と $a_{2i+2}$ です。
+葉（後ろ半分）は，それだけですでにヒープです。
+子が2つあるとき・1つのとき・無いときの区別を，添字の範囲で行います。
+## exp
+高さ $h$ の節点は高々 $\lceil n/2^{h+1}\rceil$ 個で，沈める手間は $O(h)$。合計は $n\sum_h h/2^{h+1}\le n$ なので $O(n)$ です。上から1つずつ挿入して作ると，最悪 $\Theta(n\log n)$ かかります。
+## c
+#include <stdio.h>
+
+int main(void) {
+    int n, a[5000], cnt = 0;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    //@view tree a n=n
+    for (int i = n / 2 - 1; i >= 0; i--) {
+        int p = i;
+        while (2 * p + 1 < n) {
+            int c = 2 * p + 1;
+            if (c + 1 < n && a[c + 1] > a[c]) c++;
+            if (a[c] <= a[p]) break;
+            int t = a[p];
+            a[p] = a[c];
+            a[c] = t;
+            cnt++;
+            p = c;
+        }
+    }
+    for (int i = 0; i < n; i++) printf("%d%c", a[i], i + 1 < n ? ' ' : '\n');
+    printf("%d\n", cnt);
+    return 0;
+}
+## py
+n = int(input())
+a = list(map(int, input().split()))
+#@view tree a n=n
+cnt = 0
+for i in range(n // 2 - 1, -1, -1):
+    p = i
+    while 2 * p + 1 < n:
+        c = 2 * p + 1
+        if c + 1 < n and a[c + 1] > a[c]:
+            c += 1
+        if a[c] <= a[p]:
+            break
+        a[p], a[c] = a[c], a[p]
+        cnt += 1
+        p = c
+print(*a)
+print(cnt)
+@@ C-028 | DS-02 | 2 | 二分探索木 | 挿入・検索・削除を書く | 高さ h に対し O(h) | bst | 8 | 16,32,64,128,256,512 | DS-02-003:高さを低く保つ木の節点の数を調べる:入力の順番で高さが変わることを見る
+## q
+空の二分探索木に $n$ 個の操作を行う。
+`insert x`：$x$ が無ければ加える。`delete x`：$x$ があれば取り除く。`find x`：あるかどうかを答える。
+削除で子が2つある節点は，右の部分木の最小の値で置き換えること。最後に行きがけ順（親→左→右）で値を出力せよ。
+## in
+1行目に $n$。続く $n$ 行に操作。
+## out
+`find` ごとに `yes` か `no`。最後の行に行きがけ順（空の木なら空行）。
+## sample
+8
+insert 5
+insert 2
+insert 8
+insert 6
+insert 9
+find 6
+delete 5
+find 5
+## edge
+1
+delete 3
+---
+3
+insert 1
+insert 2
+delete 1
+## hints
+「部分木を受け取り，操作後の部分木の根を返す」関数にすると，つなぎ替えが簡単になります。
+子が0か1個なら，その子（または空）を返すだけです。
+子が2個なら，右の部分木の最小値を自分に写し，その値を右の部分木から削除します。
+## exp
+どの操作も根から1本の道をたどるだけなので，手間は高さ $h$ に比例します。でたらめな順なら平均 $O(\log n)$ ですが，整列した順に入れると $h=n$ の一直線になります。入力を変えて木の形を見比べてください。
+## cpp
+#include <iostream>
+#include <string>
+using namespace std;
+
+struct Node {
+    int key;
+    Node *left, *right;
+    Node(int k) : key(k), left(nullptr), right(nullptr) {}
+};
+
+Node *insert(Node *t, int x) {
+    if (!t) return new Node(x);
+    if (x < t->key) t->left = insert(t->left, x);
+    else if (x > t->key) t->right = insert(t->right, x);
+    return t;
+}
+
+Node *erase(Node *t, int x) {
+    if (!t) return t;
+    if (x < t->key) t->left = erase(t->left, x);
+    else if (x > t->key) t->right = erase(t->right, x);
+    else if (!t->left || !t->right) {
+        Node *c = t->left ? t->left : t->right;
+        delete t;
+        return c;
+    } else {
+        Node *m = t->right;
+        while (m->left) m = m->left;
+        t->key = m->key;
+        t->right = erase(t->right, m->key);
+    }
+    return t;
+}
+
+bool first = true;
+void print(Node *t) {
+    if (!t) return;
+    if (!first) cout << " ";
+    first = false;
+    cout << t->key;
+    print(t->left);
+    print(t->right);
+}
+
+void clear(Node *t) {
+    if (!t) return;
+    clear(t->left);
+    clear(t->right);
+    delete t;
+}
+
+int main() {
+    int n;
+    cin >> n;
+    Node *root = nullptr;
+    while (n--) {
+        string op;
+        int x;
+        cin >> op >> x;
+        if (op == "insert") root = insert(root, x);
+        else if (op == "delete") root = erase(root, x);
+        else {
+            Node *t = root;
+            while (t && t->key != x) t = x < t->key ? t->left : t->right;
+            cout << (t ? "yes" : "no") << "\n";
+        }
+    }
+    print(root);
+    cout << "\n";
+    clear(root);
+    return 0;
+}
+## py
+class Node:
+    def __init__(self, key):
+        self.key = key
+        self.left = None
+        self.right = None
+
+def insert(t, x):
+    if t is None:
+        return Node(x)
+    if x < t.key:
+        t.left = insert(t.left, x)
+    elif x > t.key:
+        t.right = insert(t.right, x)
+    return t
+
+def erase(t, x):
+    if t is None:
+        return None
+    if x < t.key:
+        t.left = erase(t.left, x)
+    elif x > t.key:
+        t.right = erase(t.right, x)
+    elif t.left is None:
+        return t.right
+    elif t.right is None:
+        return t.left
+    else:
+        m = t.right
+        while m.left:
+            m = m.left
+        t.key = m.key
+        t.right = erase(t.right, m.key)
+    return t
+
+def pre(t, out):
+    if t:
+        out.append(t.key)
+        pre(t.left, out)
+        pre(t.right, out)
+
+root = None
+for _ in range(int(input())):
+    op, x = input().split()
+    x = int(x)
+    if op == 'insert':
+        root = insert(root, x)
+    elif op == 'delete':
+        root = erase(root, x)
+    else:
+        t = root
+        while t and t.key != x:
+            t = t.left if x < t.key else t.right
+        print('yes' if t else 'no')
+out = []
+pre(root, out)
+print(*out)
+@@ C-029 | DS-04 | 1 | 素集合データ構造 | 大きさで併合する Union-Find | O(q log n) | uf | 6 | 16,64,256,1024,4096 | DS-04-001:木の高さが log n 以下になることを示す:木の高さを実際に測る
+## q
+$1,\dots,n$ がはじめ1つずつ別の組にある。$q$ 個の操作を順に行え。
+`0 x y`：$x$ の組と $y$ の組を合わせる。`1 x y`：同じ組かどうかを答える。
+## in
+1行目に $n\ q$。続く $q$ 行に操作。
+## out
+`1 x y` ごとに `1`（同じ）か `0`（違う）。1つも無ければ何も出力しない。
+## sample
+5 6
+0 1 2
+0 3 4
+1 1 3
+0 2 3
+1 1 4
+1 1 5
+## edge
+1 1
+1 1 1
+## hints
+各要素に「親」を1つ持たせて，組を木で表します。
+同じ組かどうかは，根が同じかどうか。
+大きい方の根に小さい方をつなぐと，木が低く保たれます。
+## exp
+ある頂点の深さが1増えるのは，自分の組がより大きい（か等しい）組に吸収されたときで，そのとき組の大きさは2倍以上になります。だから深さは $\log_2 n$ 以下です。さらに `find` のついでに親を根に付け替える（経路圧縮）と，ほぼ定数になります。
+## c
+#include <stdio.h>
+
+int par[5001], size[5001];
+
+int find(int x) {
+    while (par[x] != x) x = par[x];
+    return x;
+}
+
+int main(void) {
+    int n, q;
+    scanf("%d %d", &n, &q);
+    for (int i = 1; i <= n; i++) {
+        par[i] = i;
+        size[i] = 1;
+    }
+    while (q--) {
+        int t, x, y;
+        scanf("%d %d %d", &t, &x, &y);
+        x = find(x);
+        y = find(y);
+        if (t == 1) printf("%d\n", x == y);
+        else if (x != y) {
+            if (size[x] < size[y]) {
+                int z = x;
+                x = y;
+                y = z;
+            }
+            par[y] = x;
+            size[x] += size[y];
+        }
+    }
+    return 0;
+}
+## py
+n, q = map(int, input().split())
+par = list(range(n + 1))
+size = [1] * (n + 1)
+
+def find(x):
+    while par[x] != x:
+        x = par[x]
+    return x
+
+for _ in range(q):
+    t, x, y = map(int, input().split())
+    x, y = find(x), find(y)
+    if t == 1:
+        print(int(x == y))
+    elif x != y:
+        if size[x] < size[y]:
+            x, y = y, x
+        par[y] = x
+        size[x] += size[y]
+@@ C-030 | DS-03 | 1 | 開番地法のハッシュ表 | 線形探査で入る場所を探す | 平均 O(1)（占有率が一定のとき） | hash | 6 | 16,64,256,1024 | DS-03-001:占有率と衝突を手で計算する:かたまり（クラスタ）ができる様子を見る;DS-03-002:探す回数の期待値を求める:探査の回数を数えて比べる
+## q
+大きさ $m$ のハッシュ表に $n$ 個の整数を順に入れる。$h(x)=x\bmod m$ とし，ふさがっていたら $h(x)+1,h(x)+2,\dots$（$m$ で割った余り）を順に調べる。同じ値がすでにあれば入れない。最後の表と，調べたマスの延べ個数を出力せよ。
+## in
+1行目に $m\ n$（$n<m$）。2行目に $n$ 個の正の整数。
+## out
+1行目に表の中身（空きは `_`）。2行目に調べたマスの延べ個数。
+## sample
+7 5
+10 3 17 5 10
+## edge
+3 1
+9
+---
+5 4
+4 9 14 3
+## hints
+空いているマスか，同じ値のマスに当たるまで進みます。
+最後に止まったマスも「調べた」に数えます。
+端まで来たら先頭に戻ります。
+## exp
+線形探査では，埋まったマスが続くかたまりができ，かたまりは大きいほど伸びやすくなります。占有率 $\alpha=n/m$ が 1 に近いと急に遅くなるので，実用では $\alpha$ が一定を超えたら表を大きくして入れ直します。
+## c
+#include <stdio.h>
+
+int main(void) {
+    int m, n, t[5000], cnt = 0;
+    scanf("%d %d", &m, &n);
+    for (int i = 0; i < m; i++) t[i] = 0;
+    for (int i = 0; i < n; i++) {
+        int x;
+        scanf("%d", &x);
+        int h = x % m;
+        cnt++;
+        while (t[h] != 0 && t[h] != x) {
+            h = (h + 1) % m;
+            cnt++;
+        }
+        t[h] = x;
+    }
+    for (int i = 0; i < m; i++) {
+        if (t[i]) printf("%d", t[i]);
+        else printf("_");
+        printf(i + 1 < m ? " " : "\n");
+    }
+    printf("%d\n", cnt);
+    return 0;
+}
+## py
+m, n = map(int, input().split())
+t = [0] * m
+cnt = 0
+for x in map(int, input().split()):
+    h = x % m
+    cnt += 1
+    while t[h] != 0 and t[h] != x:
+        h = (h + 1) % m
+        cnt += 1
+    t[h] = x
+print(*[v if v else '_' for v in t])
+print(cnt)
+@@ C-031 | DS-04 | 2 | 区間の最小値 | セグメント木で更新と問い合わせを速くする | O((n + q) log n) | rmq | 6 | 16,32,64,128,256,512 | DS-04-002:区間が O(log n) 個に分かれることを示す:どの節点が使われるかを見る
+## q
+数列に次の操作を行う。
+`1 i x`：$a_i$ を $x$ にする。`2 l r`：$a_l,\dots,a_r$ の最小値を答える。
+## in
+1行目に $n\ q$。2行目に $a_1,\dots,a_n$。続く $q$ 行に操作。
+## out
+`2 l r` ごとに最小値。1つも無ければ何も出力しない。
+## sample
+5 4
+5 3 8 6 2
+2 1 3
+1 2 9
+2 1 4
+2 5 5
+## edge
+1 1
+7
+2 1 1
+## hints
+2つの子の最小値を親に持たせた完全二分木を考えます。
+葉を `t[n..2n-1]`，節点 `i` の子を `2i, 2i+1` に置くと，配列1本で書けます。
+更新は葉から根へ。問い合わせは両端から上へ登り，右の子・左の子のときだけ拾います。
+## exp
+更新は葉から根までの $O(\log n)$ 個だけ計算し直します。問い合わせの区間は，各段で高々2個，全体で $O(\log n)$ 個の節点の区間に分けられます。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <climits>
+using namespace std;
+
+int main() {
+    int n, q;
+    cin >> n >> q;
+    vector<int> t(2 * n, INT_MAX);
+    //@view tree t base=1
+    for (int i = 0; i < n; i++) cin >> t[n + i];
+    for (int i = n - 1; i >= 1; i--) t[i] = min(t[2 * i], t[2 * i + 1]);
+    while (q--) {
+        int op, x, y;
+        cin >> op >> x >> y;
+        if (op == 1) {
+            int i = n + x - 1;
+            t[i] = y;
+            for (i /= 2; i >= 1; i /= 2) t[i] = min(t[2 * i], t[2 * i + 1]);
+        } else {
+            int r = INT_MAX;
+            int lo = n + x - 1, hi = n + y;
+            while (lo < hi) {
+                if (lo & 1) r = min(r, t[lo++]);
+                if (hi & 1) r = min(r, t[--hi]);
+                lo /= 2;
+                hi /= 2;
+            }
+            cout << r << "\n";
+        }
+    }
+    return 0;
+}
+## py
+n, q = map(int, input().split())
+INF = float('inf')
+t = [INF] * n + list(map(int, input().split()))
+#@view tree t base=1
+for i in range(n - 1, 0, -1):
+    t[i] = min(t[2 * i], t[2 * i + 1])
+for _ in range(q):
+    op, x, y = map(int, input().split())
+    if op == 1:
+        i = n + x - 1
+        t[i] = y
+        i //= 2
+        while i >= 1:
+            t[i] = min(t[2 * i], t[2 * i + 1])
+            i //= 2
+    else:
+        r = INF
+        lo, hi = n + x - 1, n + y
+        while lo < hi:
+            if lo & 1:
+                r = min(r, t[lo])
+                lo += 1
+            if hi & 1:
+                hi -= 1
+                r = min(r, t[hi])
+            lo //= 2
+            hi //= 2
+        print(r)
+@@ C-032 | DS-01 | 2 | 動く窓の最大値 | 単調なデックを使う | O(n) | window | 8 | 16,64,256,1024,4096 | DS-01-001:ならした手間の数え方を使う:while があるのに全体で O(n) になる理由
+## q
+長さ $n$ の列で，連続する $k$ 個の要素の最大値を，左から順にすべて求めよ。
+## in
+1行目に $n\ k$（$1\le k\le n$）。2行目に $n$ 個の整数。
+## out
+$n-k+1$ 個の最大値を空白区切りで1行に。
+## sample
+8 3
+1 3 2 5 4 1 6 2
+## edge
+1 1
+4
+---
+4 4
+1 2 3 4
+---
+4 2
+5 5 5 5
+## hints
+新しい要素 $x$ が来たら，それより前にある $x$ 以下の要素は，もう最大値になれません。
+最大値の候補の「添字」を，値が大きい順にデックに残します。
+先頭の添字が窓から外れたら取り除きます。
+## exp
+デックの中の値は先頭から減っていくので，先頭がいつも窓の最大値です。各添字はデックに1回入り，高々1回出るので，内側の while の回数は全体で $n$ 以下。合計 $O(n)$ です。
+## cpp
+#include <iostream>
+#include <vector>
+#include <deque>
+using namespace std;
+
+int main() {
+    int n, k;
+    cin >> n >> k;
+    vector<int> a(n);
+    for (int i = 0; i < n; i++) cin >> a[i];
+    deque<int> dq;
+    for (int i = 0; i < n; i++) {
+        while (!dq.empty() && a[dq.back()] <= a[i]) dq.pop_back();
+        dq.push_back(i);
+        if (dq.front() <= i - k) dq.pop_front();
+        if (i >= k - 1) cout << a[dq.front()] << (i + 1 < n ? " " : "\n");
+    }
+    return 0;
+}
+## py
+from collections import deque
+n, k = map(int, input().split())
+a = list(map(int, input().split()))
+dq, out = deque(), []
+for i in range(n):
+    while dq and a[dq[-1]] <= a[i]:
+        dq.pop()
+    dq.append(i)
+    if dq[0] <= i - k:
+        dq.popleft()
+    if i >= k - 1:
+        out.append(a[dq[0]])
+print(*out)
+@@ C-033 | AL-06 | 2 | KMP 法 | 失敗関数を使って，文字列の出現をすべて見つける | O(n + m) | kmp | 8 | 16,64,256,1024,4096 | AL-06-001:照合が O(n) で終わることを償却で示す:j が戻る回数を見る;AL-06-002:失敗関数を手で計算する:計算した値を実行結果と比べる
+## q
+文字列 $T$ の中で $P$ が現れる位置（左から1から数えた始まりの位置）をすべて求めよ。重なっていてもよい。
+## in
+1行目に $T$，2行目に $P$。
+## out
+1行目に $P$ の失敗関数 $f_1,\dots,f_m$（$f_i$：$P$ の先頭 $i$ 文字の，自分自身でない最長の「接頭辞＝接尾辞」の長さ）。2行目に位置を小さい順に（無ければ `none`）。
+## sample
+ababababca
+abab
+## edge
+a
+a
+---
+aaaa
+aa
+---
+abc
+abcd
+## hints
+合わなかったとき，$T$ の位置は戻さずに，$P$ の比べる位置だけを戻します。
+どこまで戻すかは $P$ だけで決まります。それが失敗関数です。
+失敗関数そのものも，$P$ を $P$ 自身と照合する同じやり方で作れます。
+## exp
+$j$ 文字まで合っていて次が違うなら，$j$ を $f_j$ にします。$j$ が増えるのは $T$ を1文字進めるごとに高々1回なので，減る回数も全体で $n$ 回以下。合計 $O(n+m)$ です。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    string t, p;
+    cin >> t >> p;
+    int n = t.size(), m = p.size();
+    vector<int> f(m + 1, 0);
+    for (int i = 2, j = 0; i <= m; i++) {
+        while (j > 0 && p[i - 1] != p[j]) j = f[j];
+        if (p[i - 1] == p[j]) j++;
+        f[i] = j;
+    }
+    for (int i = 1; i <= m; i++) cout << f[i] << (i < m ? " " : "\n");
+    bool any = false;
+    for (int i = 0, j = 0; i < n; i++) {
+        while (j > 0 && (j == m || t[i] != p[j])) j = f[j];
+        if (t[i] == p[j]) j++;
+        if (j == m) {
+            if (any) cout << " ";
+            cout << i - m + 2;
+            any = true;
+        }
+    }
+    cout << (any ? "\n" : "none\n");
+    return 0;
+}
+## py
+t, p = input().strip(), input().strip()
+n, m = len(t), len(p)
+f = [0] * (m + 1)
+j = 0
+for i in range(2, m + 1):
+    while j > 0 and p[i - 1] != p[j]:
+        j = f[j]
+    if p[i - 1] == p[j]:
+        j += 1
+    f[i] = j
+print(*f[1:])
+out = []
+j = 0
+for i in range(n):
+    while j > 0 and (j == m or t[i] != p[j]):
+        j = f[j]
+    if t[i] == p[j]:
+        j += 1
+    if j == m:
+        out.append(i - m + 2)
+print(*out) if out else print('none')

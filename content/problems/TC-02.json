@@ -1,0 +1,102 @@
+[
+ {
+  "id": "TC-02-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "TC-02",
+  "level": 1,
+  "minutes": 10,
+  "theme": "文法のあいまいさ",
+  "topic": "文法のあいまいさ",
+  "statement": {
+   "tex": "文法 $E\\to E-E\\mid E\\times E\\mid\\mathrm{num}$ を考える。\\begin{enumerate}\n\\item $5-2\\times1$ の構文木はいくつあるか。\n\\item $8-3-2$ の構文木から得られる値を，小さい順にすべて答えよ。\n\\item 「$\\times$ が先・同じ強さなら左から」を表す，あいまいでない文法を選べ。\n\\item 正しく対応したかっこの列をすべて作る文法 $S\\to(S)S\\mid\\varepsilon$ で，長さ6の列は何種類作れるか。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $2$ (2) $3,\\ 7$ (3) $E\\to E-T\\mid T,\\ T\\to T\\times F\\mid F,\\ F\\to\\mathrm{num}$ (4) $5$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $5-(2\\times1)$ と $(5-2)\\times1$ の $\\boldsymbol2$ つ。(2) $(8-3)-2=3$ と $8-(3-2)=7$。(3) 左から計算するには左再帰，先に計算する演算ほど下の段の変数に置く。(4) カタラン数 $C_3=\\boldsymbol5$。この文法では，最初の開くかっこに対応する閉じるかっこで必ず1通りに分かれるので，あいまいでない。"
+   }
+  ],
+  "idea": {
+   "tex": "結合の向きは再帰の向き，優先順位は変数の段で表す。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 2\n(2) {3, 7}\n(3) 選択{ $E\\to E-T\\mid T,\\ T\\to T\\times F\\mid F,\\ F\\to\\mathrm{num}$ | $E\\to T-E\\mid T,\\ T\\to F\\times T\\mid F,\\ F\\to\\mathrm{num}$ | $E\\to E\\times T\\mid T,\\ T\\to T-F\\mid F,\\ F\\to\\mathrm{num}$ | $E\\to T-T\\mid T\\times T\\mid T,\\ T\\to\\mathrm{num}$ }\n(4) 5"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "文脈自由文法",
+   "構文木",
+   "あいまい性",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "TC-02-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "TC-02",
+  "level": 2,
+  "minutes": 12,
+  "theme": "チョムスキー標準形と CYK 法",
+  "topic": "チョムスキー標準形と CYK 法",
+  "statement": {
+   "tex": "すべての規則が $A\\to BC$ か $A\\to a$ の形の文法を，チョムスキー標準形という。\\begin{enumerate}\n\\item 標準形の文法で長さ $n\\ge1$ の文字列を導くとき，使う規則の回数を $n$ で表せ。\n\\item CYK 法で，長さ $n$ の文字列の空でない連続部分（区間）の個数を $n$ で表せ。\n\\item 長さ $n=4$ のとき，調べる「区間と区切りの位置」の組は全部でいくつか。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $2n-1$ (2) $\\dfrac{n(n+1)}2$ (3) $10$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $A\\to BC$ は変数を1つ増やす。1個の $S$ から $n$ 個の変数にするのに $n-1$ 回，それぞれを文字に変えるのに $n$ 回で $\\boldsymbol{2n-1}$ 回。だから，導出をすべて調べても必ず終わり，「作れるか」は決定可能である。(2) 始まりと終わりの選び方で $n(n+1)/2$。(3) 長さ2：3区間×1，長さ3：2区間×2，長さ4：1区間×3 で $3+4+3=\\boldsymbol{10}$。一般に $(n^3-n)/6$ で，$O(n^3)$ になる。"
+   }
+  ],
+  "idea": {
+   "tex": "2つに分けるだけの形なので，導出の長さが決まり，区間 DP になる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 2n-1\n(2) n(n+1)/2\n(3) 10"
+  },
+  "value": 1,
+  "methods": [],
+  "tags": [
+   "文脈自由文法",
+   "チョムスキー標準形",
+   "CYK法",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

@@ -1,0 +1,46 @@
+// コードの問題と図解：content/code/*.txt → data/code.json
+//   node tools/build_code.mjs           作り直す（参照解を実行してテストの答えを作る）
+//   node tools/build_code.mjs --check   今の data/code.json が最新で，参照解がすべて同じ答えになるか
+// 参照解は，Python（CPython）・C/C++（gcc・g++）・内蔵の実行系（js/code/）の3通りで動かし，すべての入力で出力が一致しなければ止まる。
+import fs from 'fs'; import os from 'os'; import path from 'path'; import { execFileSync, spawnSync } from 'child_process'; import { fileURLToPath } from 'url';
+import { compileC, execC, runC } from '../js/code/cruntime.js'; import { gen, GENS } from '../js/code/gens.js'; import { compareOut } from '../js/code/runner.js'; import { PY } from '../js/code/pysrc.js'; import { SIMS } from '../js/sim/index.js';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), D = path.join(root, 'content/code'), OUT = path.join(root, 'data/code.json'), check = process.argv.includes('--check'); const bad = [];
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), html = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>'), para = (s) => s.trim().split('\n').map(l => `<p>${html(l)}</p>`).join('');
+// 問題文・記述問題の ID（証明との結びつきの照合用）
+const ids = new Set(); for (const f of fs.readdirSync(path.join(root, 'new')).filter(x => x.endsWith('.json'))) for (const p of JSON.parse(fs.readFileSync(path.join(root, 'new', f)))) ids.add(p.id);
+const tax = fs.existsSync(path.join(root, 'content/taxonomy.json')) ? new Set(JSON.parse(fs.readFileSync(path.join(root, 'content/taxonomy.json'))).fields.map(f => f.key)) : null;
+const links = (s, id) => (s || '').split(';').filter(Boolean).map(x => { const [pid, why, back] = x.trim().split(':'); if (!ids.has(pid)) bad.push(`${id}：記述問題 ${pid} がない`); return { id: pid, why, ...(back ? { back } : {}) }; });
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tcode-')), has = (c) => spawnSync(c, ['--version']).status === 0; const gcc = has('gcc') && has('g++'), py = process.env.PYTHON || 'python3';
+function runPy(src, ins) { const f = path.join(tmp, 'a.py'); fs.writeFileSync(f, src); const drv = path.join(tmp, 'd.py'); fs.writeFileSync(drv, `import sys, json\n${PY.replace(/^/gm, '')}\nj = json.load(sys.stdin)\nsys.setrecursionlimit(5000)\nprint(json.dumps([{k: v for k, v in _run(open(j['f']).read(), x).items() if k in ('ok', 'out', 'error', 'inv')} for x in j['ins']]))`); return JSON.parse(execFileSync(py, [drv], { input: JSON.stringify({ f, ins }), maxBuffer: 1 << 28 })); }
+function runGcc(src, cpp, ins) { if (!gcc) return null; const f = path.join(tmp, cpp ? 'a.cpp' : 'a.c'), x = path.join(tmp, 'a.out'); fs.writeFileSync(f, src); execFileSync(cpp ? 'g++' : 'gcc', [cpp ? '-std=c++20' : '-std=c17', '-O1', '-Wall', '-Wno-unknown-pragmas', '-Wno-comment', f, '-o', x, '-lm'], { stdio: ['ignore', 'ignore', 'pipe'] }); return ins.map(i => execFileSync(x, { input: i, maxBuffer: 1 << 26 }).toString()); }
+// ---- 問題
+const problems = [];
+for (const f of fs.readdirSync(D).filter(x => /^\d.*\.txt$/.test(x)).sort()) for (const b of fs.readFileSync(path.join(D, f), 'utf8').split(/^@@ /m).slice(1)) {
+  const nl = b.indexOf('\n'), [id, fld, lv, title, sum, goal, g, small, ns, pr] = b.slice(0, nl).split('|').map(x => x.trim()); const sec = {}; let k = null; const samples = [];
+  for (const l of b.slice(nl + 1).split('\n')) { const m = /^## (\w+)$/.exec(l); if (m) { k = m[1]; if (k === 'sample') samples.push(''); sec[k] ??= ''; continue; } if (k === 'sample') samples[samples.length - 1] += l + '\n'; else if (k) sec[k] += l + '\n'; }
+  for (const x of ['q', 'in', 'out', 'hints', 'exp', 'py']) if (!sec[x]) bad.push(`${id}：${x} がない`); const lang = sec.c ? 'c' : 'cpp', src = sec[lang]; if (!src) bad.push(`${id}：C/C++ の解答例がない`); if (!GENS.includes(g)) bad.push(`${id}：入力の作り方 ${g} がない`); if (tax && !tax.has(fld)) bad.push(`${id}：分野 ${fld} がない`);
+  const fix = (s) => s.replace(/\n+$/, '') + '\n'; const edges = (sec.edge || '').split(/^---$/m).map(s => fix(s.replace(/^\n/, ''))).filter(s => s.trim()); const N = +small, big = ns.split(',').map(Number);
+  const T = [...samples.map((s, i) => ({ name: `例${i + 1}`, in: fix(s) })), ...edges.map((s) => ({ name: '端の場合', in: s })), ...[1, 2, 3, 4].map(s => ({ name: '小さい入力', in: gen(g, Math.max(2, N - (s % 2)), s) })), ...[5, 6].map(s => ({ name: '中くらいの入力', g: [g, Math.min(big.at(-1), N * 4), s] })), { name: '大きい入力', g: [g, big.length > 2 ? big.at(-2) : big.at(-1), 7] }];
+  const ins = T.map(t => t.in ?? gen(...t.g)).concat(Array.from({ length: 40 }, (_, i) => gen(g, Math.max(1, Math.min(N, 1 + (i >> 2))), 1001 + i)));
+  const A = runPy(sec.py, ins), B = runGcc(src, lang === 'cpp', ins); let P; try { P = compileC(src, { cpp: lang === 'cpp' }); } catch (e) { bad.push(`${id}：内蔵で変換できない ${e.line}行 ${e.message}`); continue; }
+  ins.forEach((x, i) => { const n = `${id} 入力${i + 1}`; if (!A[i].ok) { bad.push(`${n}：Python ${A[i].error.msg} ${A[i].error.line}行`); return; } if (A[i].inv.some(v => v.ng)) bad.push(`${n}：Python の不変条件が破れた`); const r = execC(P, { stdin: x }); if (!r.ok) { bad.push(`${n}：内蔵 ${r.error.line}行 ${r.error.msg}`); return; } if (!compareOut(r.out, A[i].out).ok) bad.push(`${n}：内蔵 ${JSON.stringify(r.out.slice(0, 80))} / Python ${JSON.stringify(A[i].out.slice(0, 80))}\n${x.slice(0, 200)}`); if (B && B[i] !== r.out) bad.push(`${n}：gcc ${JSON.stringify(B[i].slice(0, 80))} / 内蔵 ${JSON.stringify(r.out.slice(0, 80))}`); if (r.inv.some(v => v.ng)) bad.push(`${n}：不変条件が破れた ${JSON.stringify(r.inv)}`); if (r.leaks.length) bad.push(`${n}：解放し忘れ`); if (r.warns.length) bad.push(`${n}：警告 ${JSON.stringify(r.warns)}`); if (r.ops > 1e8) bad.push(`${n}：重すぎる（${r.ops}）`); });
+  if (bad.length > 30) break;
+  problems.push({ id, f: fld, lv: +lv, title, sum, goal, q: para(sec.q), in: para(sec.in), out: para(sec.out), samples: samples.map((s, i) => ({ in: fix(s), out: A[i].out })), hints: sec.hints.trim().split('\n').map(html), exp: para(sec.exp), ...(sec.inv ? { inv: html(sec.inv.trim()) } : {}), ref: { [lang]: src.trim() + '\n', py: sec.py.trim() + '\n' }, gen: g, small: N, scale: { g, ns: big }, proofs: links(pr, id), tests: T.map((t, i) => ({ ...t, out: A[i].out })) });
+}
+const byId = new Map(problems.map(p => [p.id, p])); if (byId.size !== problems.length) bad.push('問題の ID が重なっている');
+// ---- 図解
+const algos = [];
+for (const b of fs.readFileSync(path.join(D, 'algos.txt'), 'utf8').split(/^\$\$ /m).slice(1)) {
+  const ls = b.split('\n'), h = ls[0].split('|').map(x => x.trim()), opt = Object.fromEntries(h.slice(6).map(x => { const i = x.indexOf('='); return [x.slice(0, i), x.slice(i + 1)]; })); const [id, cat, title, sum, cost, mem] = h; let inp = ls[1].replace(/\|/g, '\n'), i = 2, ask = null; const from = opt.from && byId.get(opt.from); if (opt.from && !from) { bad.push(`図解 ${id}：${opt.from} がない`); continue; }
+  if (!inp.includes('\n') && /^(insertion|merge|quick|heapsort)$/.test(id)) inp = inp.split(' ').length + '\n' + inp; if (ls[i].startsWith('? ')) { const [q, a] = ls[i++].slice(2).split(' ! '); ask = { q: html(q), a: html(a) }; } const note = html(ls[i++]); const src = from ? from.ref.c || from.ref.cpp : ls.slice(i).join('\n').trim() + '\n'; const lang = from ? (from.ref.c ? 'c' : 'cpp') : /#include <(iostream|vector)>/.test(src) ? 'cpp' : 'c';
+  const r = runC(src, { trace: true, stdin: inp + '\n', lang, maxSteps: 3000 }); if (!r.ok || r.truncated || r.steps.length < 5) bad.push(`図解 ${id}：${r.error ? r.error.line + '行 ' + r.error.msg : r.truncated ? 'ステップが多すぎる' : 'ステップが少なすぎる'}`); if (id !== 'membugs' && r.leaks.length) bad.push(`図解 ${id}：解放し忘れ`);
+  let gg = null; if (opt.g) { const [g, n] = opt.g.split(':'); if (!GENS.includes(g)) bad.push(`図解 ${id}：${g} がない`); gg = { g, n: +n, ns: from ? from.scale.ns : id === 'fib' ? [4, 6, 8, 10, 12, 14, 16, 18] : [16, 32, 64, 128, 256, 512, 1024] }; const z = runC(src, { stdin: gen(g, +n, 1), lang }); if (!z.ok) bad.push(`図解 ${id}：ランダムの入力で ${z.error.msg}`); }
+  const ref = (opt.code || '').split(',').filter(Boolean), pr = (opt.proofs || '').split(',').filter(Boolean); ref.forEach(x => byId.has(x) || bad.push(`図解 ${id}：${x} がない`)); pr.forEach(x => ids.has(x) || bad.push(`図解 ${id}：記述問題 ${x} がない`)); algos.push({ id, cat, title, sum, cost, mem, lang, src, in: inp + '\n', note, ...(ask ? { ask } : {}), ...(gg ? { g: gg } : {}), ...(opt.tab ? { tab: opt.tab } : {}), code: ref, proofs: pr });
+}
+// ---- シミュレーターと記述問題
+const simLinks = JSON.parse(fs.readFileSync(path.join(D, 'sim_links.json'), 'utf8')).map(s => { if (!SIMS[s.id]) bad.push(`シミュレーター ${s.id} がない`); s.p.forEach(x => ids.has(x) || bad.push(`シミュレーター ${s.id}：記述問題 ${x} がない`)); return { ...s, title: SIMS[s.id]?.title }; });
+fs.rmSync(tmp, { recursive: true, force: true });
+const doc = JSON.stringify({ schema: 'turinga.code/1', problems, algos, simLinks }) + '\n';
+if (bad.length) { console.log(bad.slice(0, 40).map(x => '✗ ' + x).join('\n')); process.exit(1); }
+if (check) { if (!fs.existsSync(OUT) || fs.readFileSync(OUT, 'utf8') !== doc) { console.log('✗ data/code.json が古い → node tools/build_code.mjs'); process.exit(1); } } else fs.writeFileSync(OUT, doc);
+console.log(`コードの問題 ${problems.length}問（テスト ${problems.reduce((s, p) => s + p.tests.length, 0)}件）・図解 ${algos.length}本・証明との結びつき ${problems.reduce((s, p) => s + p.proofs.length, 0)}件${gcc ? '' : '（gcc が無いので gcc との照合は省いた）'}`);

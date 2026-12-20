@@ -1,0 +1,102 @@
+[
+ {
+  "id": "NW-02-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "NW-02",
+  "level": 2,
+  "minutes": 12,
+  "theme": "スライディングウィンドウの効率",
+  "topic": "スライディングウィンドウの効率",
+  "statement": {
+   "tex": "$1\\,\\mathrm{Gbps}$ の回線で，往復の伝搬時間は $30\\,\\mathrm{ms}$，パケットは $10000$ ビットとする。確認応答の送信時間は無視する。\\begin{enumerate}\n\\item 1つ送るごとに応答を待つ方式（ストップアンドウェイト）の回線の利用率を $1/m$ と書くとき，$m$ を求めよ。\n\\item 利用率を100%にするのに必要なウィンドウの大きさ（パケットの数）の最小値を求めよ。\n\\item 順番の番号に $k$ ビットを使う Selective Repeat で，ウィンドウの大きさの最大値を $k$ で表せ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $3001$ (2) $3001$ (3) $2^{k-1}$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 送信時間は $10^4/10^9=0.01\\,\\mathrm{ms}$。1周期は $30.01\\,\\mathrm{ms}$ なので利用率は $0.01/30.01=\\boldsymbol{1/3001}$。(2) 応答が返るまでの $30.01\\,\\mathrm{ms}$ に送れるのは $\\boldsymbol{3001}$ 個。(3) 送信側と受信側の窓がずれたとき，番号が重なると，再送された古いパケットを新しいものと間違える。2つの窓の合計が $2^k$ を超えないようにするので $\\boldsymbol{2^{k-1}}$。"
+   }
+  ],
+  "idea": {
+   "tex": "速く遠い回線では，応答を待たずに送る量が要る。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 3001\n(2) 3001\n(3) 2^(k-1)"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "信頼性",
+   "スライディングウィンドウ",
+   "利用率",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "NW-02-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "NW-02",
+  "level": 2,
+  "minutes": 12,
+  "theme": "TCP の輻輳制御",
+  "topic": "TCP の輻輳制御",
+  "statement": {
+   "tex": "TCP Reno を単純にして考える。輻輳ウィンドウ $w$（セグメント数）は1から始まり，スロースタートの間は1往復ごとに2倍，しきい値に達した後は1往復ごとに1増える。3つの重複 ACK で損失を見つけると，しきい値を $w/2$ にし，$w$ もその値にする。\\begin{enumerate}\n\\item しきい値が16のとき，$w=1$ の往復を1回目として，$w$ が20になるのは何回目の往復か。\n\\item $w=20$ の往復で3つの重複 ACK を受け取った。次の往復の $w$ を求めよ。\n\\item $w$ が $W/2$ と $W$ の間をのこぎり状に変わり続けるとき，平均の $w$ を $W$ で表せ。\n\\item (3) の1周期（$W/2$ から $W$ まで，$W$ は大きい）に約1個を失うとすると，損失率 $p$ と平均の $w$ の関係を選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $9$ (2) $10$ (3) $\\dfrac34W$ (4) $w\\propto1/\\sqrt p$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $1,2,4,8,16$ が1〜5回目，$17,18,19,20$ が6〜9回目。$\\boldsymbol9$ 回目。(2) $20/2=\\boldsymbol{10}$。(3) $W/2$ と $W$ の平均で $\\boldsymbol{\\frac34W}$。(4) 1周期は $W/2$ 往復で，送る個数は約 $\\frac34W\\cdot\\frac W2=\\frac38W^2$。$p\\approx\\frac8{3W^2}$ なので $W\\propto1/\\sqrt p$。損失が4分の1になると，速さは2倍になる。"
+   }
+  ],
+  "idea": {
+   "tex": "足し算で増やし，掛け算で減らす（AIMD）。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 9\n(2) 10\n(3) 3W/4\n(4) 選択{ $w\\propto1/\\sqrt p$ | $w\\propto1/p$ | $w\\propto1-p$ | $w\\propto\\log(1/p)$ }"
+  },
+  "value": 1,
+  "methods": [],
+  "tags": [
+   "TCP",
+   "輻輳制御",
+   "AIMD",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

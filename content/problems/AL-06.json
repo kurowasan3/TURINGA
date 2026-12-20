@@ -1,0 +1,102 @@
+[
+ {
+  "id": "AL-06-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "AL-06",
+  "level": 1,
+  "minutes": 8,
+  "theme": "失敗関数を求める",
+  "topic": "失敗関数を求める",
+  "statement": {
+   "tex": "文字列 $P$ の先頭 $i$ 文字について，自分自身を除く「接頭辞でも接尾辞でもある部分」の最大の長さを $f_i$ とする。\\begin{enumerate}\n\\item $P=ababaca$ のとき $(f_1,\\dots,f_7)$ を求めよ。\n\\item $P$ の長さを $m$ とすると，$m-f_m$ は $P$ の最小の周期になる。$P=abcabcab$ の最小の周期を求めよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $(0,0,1,2,3,0,1)$ (2) $3$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $a$：0，$ab$：0，$aba$：$a$ で1，$abab$：$ab$ で2，$ababa$：$aba$ で3，$ababac$：0，$ababaca$：$a$ で1。\n\n(2) $f_8$ は $abcab$ の5なので $8-5=\\boldsymbol3$。長さ $f_m$ の部分が前後で重なるということは，$m-f_m$ だけずらすと自分自身に重なるということである。"
+   }
+  ],
+  "idea": {
+   "tex": "先頭と末尾が重なる最大の長さ。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) (0, 0, 1, 2, 3, 0, 1)\n(2) 3"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "文字列照合",
+   "KMP法",
+   "周期",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "AL-06-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "AL-06",
+  "level": 3,
+  "minutes": 12,
+  "theme": "KMP 法の手間",
+  "topic": "KMP 法の手間",
+  "statement": {
+   "tex": "長さ $n$ の文字列 $T$ の中で長さ $m$ の $P$ を探す。一致している長さ $j$ を持ち，$T$ の次の文字と合わないときは $j\\leftarrow f[j]$（$f[j]<j$）をくり返し，合えば $j$ を1増やして次の文字へ進む。\\begin{enumerate}\n\\item $j\\leftarrow f[j]$ の実行回数が，全体で $n$ 以下であることを証明せよ。\n\\item 1文字進むごとに最初から比べ直す方法で，$T=a^{n}$，$P=a^{m-1}b$ のときの文字の比較の回数を求めよ（$n\\ge m$）。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) 解説のとおり (2) $m(n-m+1)$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $j$ を「ためてある貯金」と見る（ポテンシャル）。$j$ は0から始まり，いつも0以上。$T$ を1文字進めるごとに高々1増えるので，増える量の合計は $n$ 以下。$j\\leftarrow f[j]$ は1回につき1以上減らす。減った量の合計は増えた量の合計を超えないので，実行回数は $n$ 以下。よって照合は $O(n)$。失敗関数の計算も同じ議論で $O(m)$。\n\n(2) どの始まりの位置でも $m-1$ 文字一致し，$m$ 文字めで外れるので $m$ 回比べる。始まりの位置は $n-m+1$ 通りなので $\\boldsymbol{m(n-m+1)}$。$m=n/2$ なら $\\Theta(n^2)$ になる。"
+   }
+  ],
+  "idea": {
+   "tex": "増える回数が上限なら，減る回数も上限がある。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：j が 0 以上であること，1文字につき高々1しか増えないこと，1回で1以上減ることの3つを使ったか。\n(2) m(n-m+1)"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "文字列照合",
+   "KMP法",
+   "償却解析",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

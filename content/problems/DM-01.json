@@ -1,0 +1,102 @@
+[
+ {
+  "id": "DM-01-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DM-01",
+  "level": 0,
+  "minutes": 6,
+  "theme": "含意・対偶・逆",
+  "topic": "含意・対偶・逆",
+  "statement": {
+   "tex": "命題「すべてのテストに合格したプログラムには，バグがない」を $P\\Rightarrow Q$ の形で考える。ただし $P$：すべてのテストに合格した，$Q$：バグがない，とする。\\begin{enumerate}\n\\item この命題と必ず真偽が一致するものを選べ。\n\\item この命題が偽であることを示すには，何を見つければよいか。\n\\item $P\\Rightarrow Q$ が真になる $(P,Q)$ の真理値の組は，4通りのうち何通りか。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) バグがあるなら，合格しないテストがある (2) すべてのテストに合格するが，バグがあるプログラム (3) $3$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $P\\Rightarrow Q$ と対偶 $\\lnot Q\\Rightarrow\\lnot P$ は真偽が一致する。$\\lnot P$ は「合格しないテストがある」である（「すべて不合格」ではない）。逆 $Q\\Rightarrow P$ と裏 $\\lnot P\\Rightarrow\\lnot Q$ は一致するとは限らない。\n\n(2) 偽になるのは $P$ が真で $Q$ が偽のときだけなので，その例（反例）を1つ見つければよい。\n\n(3) 偽になるのは1通りだけだから $4-1=\\boldsymbol{3}$ 通り。実際のソフトウェアではこの命題は偽で，テストはバグの存在は示せるが，不在は示せない。"
+   }
+  ],
+  "idea": {
+   "tex": "対偶は同値，逆と裏は同値でない。反例は「仮定が真・結論が偽」の例。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 選択{ バグがあるなら，合格しないテストがある | バグがないなら，すべてのテストに合格する | 合格しないテストがあるなら，バグがある | バグがあるなら，すべてのテストで不合格になる }\n(2) 選択{ すべてのテストに合格するが，バグがあるプログラム | 合格しないテストがあり，バグもあるプログラム | 合格しないテストがあるが，バグがないプログラム | すべてのテストに合格し，バグもないプログラム }\n(3) 3"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "命題論理",
+   "対偶",
+   "反例",
+   "選択"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "DM-01-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DM-01",
+  "level": 1,
+  "minutes": 8,
+  "theme": "量化の順序と否定",
+  "topic": "量化の順序と否定",
+  "statement": {
+   "tex": "自然数 $0,1,2,\\dots$ の上で，次の命題を考える。 \\[A:\\ \\forall x\\,\\exists y\\ (x<y),\\qquad B:\\ \\exists y\\,\\forall x\\ (x<y),\\qquad C:\\ \\exists y\\,\\forall x\\ (y\\le x)\\]\\begin{enumerate}\n\\item 真である命題をすべて選べ。\n\\item $f=O(g)$ の定義「$\\exists c>0\\,\\exists n_0\\,\\forall n\\ge n_0\\ (f(n)\\le c\\,g(n))$」の否定として正しいものを選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $A,\\ C$ (2) $\\forall c>0\\,\\forall n_0\\,\\exists n\\ge n_0\\ (f(n)>c\\,g(n))$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $A$ は，各 $x$ に対して $y=x+1$ を選べるので真。$B$ は「どの自然数よりも大きい自然数がある」という意味で，$x=y$ とすると $y<y$ となり偽。$C$ は $y=0$ とすればよいので真。$\\forall x\\exists y$ では $y$ を $x$ ごとに変えてよいが，$\\exists y\\forall x$ では1つに決めておかなければならない。\n\n(2) 否定すると $\\exists$ と $\\forall$ が入れ替わり，最後の条件が否定される。範囲の制限「$n\\ge n_0$」はそのまま残る。$f\\ne O(g)$ を示すには，どんな $c,n_0$ を出されても破れる $n$ を見せればよい。"
+   }
+  ],
+  "idea": {
+   "tex": "∀∃ と ∃∀ は違う。否定は量化記号を入れ替え，範囲の条件は残す。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 複数選択{ $A$ | $B$ | $C$ }=1,3\n(2) 選択{ $\\forall c>0\\,\\forall n_0\\,\\exists n\\ge n_0\\ (f(n)>c\\,g(n))$ | $\\forall c>0\\,\\forall n_0\\,\\forall n\\ge n_0\\ (f(n)>c\\,g(n))$ | $\\exists c>0\\,\\exists n_0\\,\\exists n\\ge n_0\\ (f(n)>c\\,g(n))$ | $\\forall c>0\\,\\forall n_0\\,\\exists n<n_0\\ (f(n)>c\\,g(n))$ }"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "述語論理",
+   "量化",
+   "計算量の記法",
+   "正誤"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

@@ -1,0 +1,950 @@
+{
+ "schema": "lemma.tags/1",
+ "note": "正規名（name）と別名（aliases）。別名や表記ゆれのタグは、アプリでは正規名で表示・検索される。このファイルは手で直してよい（tools/tags.py は既存の項目を消さない）。count は自動で更新される。",
+ "tags": [
+  {
+   "name": "計算",
+   "count": 51
+  },
+  {
+   "name": "証明",
+   "count": 40
+  },
+  {
+   "name": "動的計画法",
+   "count": 5,
+   "aliases": [
+    "DP",
+    "ダイナミックプログラミング"
+   ]
+  },
+  {
+   "name": "数学的帰納法",
+   "count": 5,
+   "aliases": []
+  },
+  {
+   "name": "交換論法",
+   "count": 4
+  },
+  {
+   "name": "NP完全",
+   "count": 3,
+   "aliases": [
+    "NP完全性"
+   ]
+  },
+  {
+   "name": "スタック",
+   "count": 3
+  },
+  {
+   "name": "ハッシュ",
+   "count": 3
+  },
+  {
+   "name": "ループ不変条件",
+   "count": 3,
+   "aliases": []
+  },
+  {
+   "name": "償却解析",
+   "count": 3
+  },
+  {
+   "name": "再帰",
+   "count": 3
+  },
+  {
+   "name": "反例",
+   "count": 3
+  },
+  {
+   "name": "合同式",
+   "count": 3
+  },
+  {
+   "name": "最短路",
+   "count": 3,
+   "aliases": [
+    "最短経路"
+   ]
+  },
+  {
+   "name": "計算量",
+   "count": 3
+  },
+  {
+   "name": "貪欲法",
+   "count": 3,
+   "aliases": [
+    "グリーディ",
+    "欲張り法"
+   ]
+  },
+  {
+   "name": "還元",
+   "count": 3
+  },
+  {
+   "name": "2の補数",
+   "count": 2
+  },
+  {
+   "name": "DFA",
+   "count": 2
+  },
+  {
+   "name": "KMP法",
+   "count": 2
+  },
+  {
+   "name": "LRU",
+   "count": 2
+  },
+  {
+   "name": "RSA",
+   "count": 2
+  },
+  {
+   "name": "SJF",
+   "count": 2
+  },
+  {
+   "name": "オーバーフロー",
+   "count": 2
+  },
+  {
+   "name": "キャッシュ",
+   "count": 2
+  },
+  {
+   "name": "グラフ",
+   "count": 2
+  },
+  {
+   "name": "スケジューリング",
+   "count": 2
+  },
+  {
+   "name": "トランザクション",
+   "count": 2
+  },
+  {
+   "name": "ハフマン符号",
+   "count": 2
+  },
+  {
+   "name": "ヒープ",
+   "count": 2
+  },
+  {
+   "name": "ページ置き換え",
+   "count": 2
+  },
+  {
+   "name": "ポインタ",
+   "count": 2
+  },
+  {
+   "name": "下界",
+   "count": 2
+  },
+  {
+   "name": "二分探索",
+   "count": 2,
+   "aliases": [
+    "バイナリサーチ"
+   ]
+  },
+  {
+   "name": "停止性問題",
+   "count": 2
+  },
+  {
+   "name": "幅優先探索",
+   "count": 2,
+   "aliases": [
+    "BFS"
+   ]
+  },
+  {
+   "name": "文字列照合",
+   "count": 2
+  },
+  {
+   "name": "文脈自由文法",
+   "count": 2
+  },
+  {
+   "name": "期待値",
+   "count": 2
+  },
+  {
+   "name": "期待値の線形性",
+   "count": 2
+  },
+  {
+   "name": "木",
+   "count": 2
+  },
+  {
+   "name": "機械学習",
+   "count": 2
+  },
+  {
+   "name": "正誤",
+   "count": 2
+  },
+  {
+   "name": "漸化式",
+   "count": 2
+  },
+  {
+   "name": "直列化可能性",
+   "count": 2
+  },
+  {
+   "name": "相互排除",
+   "count": 2
+  },
+  {
+   "name": "等比数列",
+   "count": 2
+  },
+  {
+   "name": "計算可能性",
+   "count": 2
+  },
+  {
+   "name": "誤差",
+   "count": 2
+  },
+  {
+   "name": "遅延",
+   "count": 2
+  },
+  {
+   "name": "選択",
+   "count": 2
+  },
+  {
+   "name": "順序回路",
+   "count": 2
+  },
+  {
+   "name": "鳩の巣原理",
+   "count": 2
+  },
+  {
+   "name": "2元対称通信路",
+   "count": 1
+  },
+  {
+   "name": "2相ロック",
+   "count": 1
+  },
+  {
+   "name": "3SAT",
+   "count": 1
+  },
+  {
+   "name": "AIMD",
+   "count": 1
+  },
+  {
+   "name": "ARP",
+   "count": 1
+  },
+  {
+   "name": "AVL木",
+   "count": 1
+  },
+  {
+   "name": "CPI",
+   "count": 1
+  },
+  {
+   "name": "CYK法",
+   "count": 1
+  },
+  {
+   "name": "C言語",
+   "count": 1
+  },
+  {
+   "name": "DAG",
+   "count": 1
+  },
+  {
+   "name": "FCFS",
+   "count": 1
+  },
+  {
+   "name": "FIFO",
+   "count": 1
+  },
+  {
+   "name": "FIRST集合",
+   "count": 1
+  },
+  {
+   "name": "FOLLOW集合",
+   "count": 1
+  },
+  {
+   "name": "IEEE754",
+   "count": 1
+  },
+  {
+   "name": "LL(1)",
+   "count": 1
+  },
+  {
+   "name": "NAND",
+   "count": 1
+  },
+  {
+   "name": "NFA",
+   "count": 1
+  },
+  {
+   "name": "NP",
+   "count": 1
+  },
+  {
+   "name": "P",
+   "count": 1
+  },
+  {
+   "name": "SQL",
+   "count": 1
+  },
+  {
+   "name": "TCP",
+   "count": 1
+  },
+  {
+   "name": "TLB",
+   "count": 1
+  },
+  {
+   "name": "あいまい性",
+   "count": 1
+  },
+  {
+   "name": "くり返し二乗法",
+   "count": 1
+  },
+  {
+   "name": "アドレス",
+   "count": 1
+  },
+  {
+   "name": "アムダールの法則",
+   "count": 1
+  },
+  {
+   "name": "エントロピー",
+   "count": 1
+  },
+  {
+   "name": "オートマトン",
+   "count": 1
+  },
+  {
+   "name": "カウンタ",
+   "count": 1
+  },
+  {
+   "name": "カット",
+   "count": 1
+  },
+  {
+   "name": "カルノー図",
+   "count": 1
+  },
+  {
+   "name": "キュー",
+   "count": 1
+  },
+  {
+   "name": "クイックソート",
+   "count": 1,
+   "aliases": [
+    "quicksort"
+   ]
+  },
+  {
+   "name": "サブネット",
+   "count": 1
+  },
+  {
+   "name": "シンドローム",
+   "count": 1
+  },
+  {
+   "name": "スコープ",
+   "count": 1
+  },
+  {
+   "name": "スタックアルゴリズム",
+   "count": 1
+  },
+  {
+   "name": "スライディングウィンドウ",
+   "count": 1
+  },
+  {
+   "name": "セグメント木",
+   "count": 1
+  },
+  {
+   "name": "ダイクストラ法",
+   "count": 1
+  },
+  {
+   "name": "チョムスキー標準形",
+   "count": 1
+  },
+  {
+   "name": "ディフィー・ヘルマン",
+   "count": 1
+  },
+  {
+   "name": "デッドロック",
+   "count": 1
+  },
+  {
+   "name": "トポロジカルソート",
+   "count": 1
+  },
+  {
+   "name": "ナップサック",
+   "count": 1
+  },
+  {
+   "name": "ニュートン法",
+   "count": 1
+  },
+  {
+   "name": "ネットワーク",
+   "count": 1
+  },
+  {
+   "name": "ハザード",
+   "count": 1
+  },
+  {
+   "name": "ハッシュ関数",
+   "count": 1
+  },
+  {
+   "name": "ハノイの塔",
+   "count": 1
+  },
+  {
+   "name": "ハミング符号",
+   "count": 1
+  },
+  {
+   "name": "ハミング限界",
+   "count": 1
+  },
+  {
+   "name": "バグ",
+   "count": 1
+  },
+  {
+   "name": "パイプライン",
+   "count": 1
+  },
+  {
+   "name": "パスワード",
+   "count": 1
+  },
+  {
+   "name": "ヒット率",
+   "count": 1
+  },
+  {
+   "name": "フィボナッチ数",
+   "count": 1
+  },
+  {
+   "name": "フェルマーの小定理",
+   "count": 1
+  },
+  {
+   "name": "フォワーディング",
+   "count": 1
+  },
+  {
+   "name": "フリップフロップ",
+   "count": 1
+  },
+  {
+   "name": "ブール代数",
+   "count": 1
+  },
+  {
+   "name": "ベラディの異常",
+   "count": 1
+  },
+  {
+   "name": "ページ表",
+   "count": 1
+  },
+  {
+   "name": "ポテンシャル法",
+   "count": 1
+  },
+  {
+   "name": "マスター定理",
+   "count": 1
+  },
+  {
+   "name": "マージソート",
+   "count": 1,
+   "aliases": [
+    "mergesort"
+   ]
+  },
+  {
+   "name": "ミーリ型",
+   "count": 1
+  },
+  {
+   "name": "ムーア型",
+   "count": 1
+  },
+  {
+   "name": "メモリ",
+   "count": 1
+  },
+  {
+   "name": "ユークリッドの互除法",
+   "count": 1
+  },
+  {
+   "name": "ラウンドロビン",
+   "count": 1
+  },
+  {
+   "name": "ループ",
+   "count": 1
+  },
+  {
+   "name": "ロジスティック回帰",
+   "count": 1
+  },
+  {
+   "name": "不変条件",
+   "count": 1
+  },
+  {
+   "name": "不変量",
+   "count": 1
+  },
+  {
+   "name": "並行処理",
+   "count": 1
+  },
+  {
+   "name": "中間者攻撃",
+   "count": 1
+  },
+  {
+   "name": "丸め誤差",
+   "count": 1
+  },
+  {
+   "name": "乱択アルゴリズム",
+   "count": 1
+  },
+  {
+   "name": "二部グラフ",
+   "count": 1
+  },
+  {
+   "name": "仮想記憶",
+   "count": 1
+  },
+  {
+   "name": "信頼性",
+   "count": 1
+  },
+  {
+   "name": "候補キー",
+   "count": 1
+  },
+  {
+   "name": "値渡し",
+   "count": 1
+  },
+  {
+   "name": "停止性",
+   "count": 1
+  },
+  {
+   "name": "優先度つきキュー",
+   "count": 1
+  },
+  {
+   "name": "先行グラフ",
+   "count": 1
+  },
+  {
+   "name": "公開鍵暗号",
+   "count": 1
+  },
+  {
+   "name": "再現率",
+   "count": 1
+  },
+  {
+   "name": "分割統治",
+   "count": 1
+  },
+  {
+   "name": "利用率",
+   "count": 1
+  },
+  {
+   "name": "剰余",
+   "count": 1
+  },
+  {
+   "name": "加算器",
+   "count": 1
+  },
+  {
+   "name": "動的配列",
+   "count": 1
+  },
+  {
+   "name": "勾配降下法",
+   "count": 1
+  },
+  {
+   "name": "単調関数",
+   "count": 1
+  },
+  {
+   "name": "参照渡し",
+   "count": 1
+  },
+  {
+   "name": "反復補題",
+   "count": 1
+  },
+  {
+   "name": "収束",
+   "count": 1
+  },
+  {
+   "name": "同値",
+   "count": 1
+  },
+  {
+   "name": "同値関係",
+   "count": 1
+  },
+  {
+   "name": "周期",
+   "count": 1
+  },
+  {
+   "name": "命題論理",
+   "count": 1
+  },
+  {
+   "name": "圧縮",
+   "count": 1
+  },
+  {
+   "name": "完全性",
+   "count": 1
+  },
+  {
+   "name": "対偶",
+   "count": 1
+  },
+  {
+   "name": "対角線論法",
+   "count": 1
+  },
+  {
+   "name": "局所性",
+   "count": 1
+  },
+  {
+   "name": "帰納法",
+   "count": 1
+  },
+  {
+   "name": "平衡木",
+   "count": 1
+  },
+  {
+   "name": "強連結成分",
+   "count": 1
+  },
+  {
+   "name": "後置記法",
+   "count": 1
+  },
+  {
+   "name": "性能",
+   "count": 1
+  },
+  {
+   "name": "情報源符号化",
+   "count": 1
+  },
+  {
+   "name": "挿入ソート",
+   "count": 1
+  },
+  {
+   "name": "擬多項式時間",
+   "count": 1
+  },
+  {
+   "name": "数値計算",
+   "count": 1
+  },
+  {
+   "name": "整列",
+   "count": 1
+  },
+  {
+   "name": "整数",
+   "count": 1
+  },
+  {
+   "name": "最大流",
+   "count": 1
+  },
+  {
+   "name": "最大部分和",
+   "count": 1
+  },
+  {
+   "name": "最小カット",
+   "count": 1
+  },
+  {
+   "name": "最小全域木",
+   "count": 1
+  },
+  {
+   "name": "最小距離",
+   "count": 1
+  },
+  {
+   "name": "最適部分構造",
+   "count": 1
+  },
+  {
+   "name": "最長一致",
+   "count": 1
+  },
+  {
+   "name": "最長増加部分列",
+   "count": 1
+  },
+  {
+   "name": "桁上げ先見",
+   "count": 1
+  },
+  {
+   "name": "桁落ち",
+   "count": 1
+  },
+  {
+   "name": "極端な例",
+   "count": 1
+  },
+  {
+   "name": "構文木",
+   "count": 1
+  },
+  {
+   "name": "構文解析",
+   "count": 1
+  },
+  {
+   "name": "次数",
+   "count": 1
+  },
+  {
+   "name": "正規化",
+   "count": 1
+  },
+  {
+   "name": "正規言語",
+   "count": 1
+  },
+  {
+   "name": "残余グラフ",
+   "count": 1
+  },
+  {
+   "name": "決定木",
+   "count": 1
+  },
+  {
+   "name": "浮動小数点数",
+   "count": 1
+  },
+  {
+   "name": "状態遷移",
+   "count": 1
+  },
+  {
+   "name": "独立集合",
+   "count": 1
+  },
+  {
+   "name": "相互情報量",
+   "count": 1
+  },
+  {
+   "name": "短絡評価",
+   "count": 1
+  },
+  {
+   "name": "確率",
+   "count": 1
+  },
+  {
+   "name": "競合状態",
+   "count": 1
+  },
+  {
+   "name": "符号拡張",
+   "count": 1
+  },
+  {
+   "name": "符号理論",
+   "count": 1
+  },
+  {
+   "name": "簡単化",
+   "count": 1
+  },
+  {
+   "name": "級数",
+   "count": 1
+  },
+  {
+   "name": "素集合データ構造",
+   "count": 1
+  },
+  {
+   "name": "結合",
+   "count": 1
+  },
+  {
+   "name": "行列",
+   "count": 1
+  },
+  {
+   "name": "計算量の記法",
+   "count": 1
+  },
+  {
+   "name": "評価指標",
+   "count": 1
+  },
+  {
+   "name": "誕生日のパラドックス",
+   "count": 1
+  },
+  {
+   "name": "誕生日攻撃",
+   "count": 1
+  },
+  {
+   "name": "誤り訂正",
+   "count": 1
+  },
+  {
+   "name": "調和数",
+   "count": 1
+  },
+  {
+   "name": "負の辺",
+   "count": 1
+  },
+  {
+   "name": "貪欲法の反例",
+   "count": 1
+  },
+  {
+   "name": "資源",
+   "count": 1
+  },
+  {
+   "name": "転倒数",
+   "count": 1
+  },
+  {
+   "name": "輻輳制御",
+   "count": 1
+  },
+  {
+   "name": "述語論理",
+   "count": 1
+  },
+  {
+   "name": "通信路容量",
+   "count": 1
+  },
+  {
+   "name": "過学習",
+   "count": 1
+  },
+  {
+   "name": "適合率",
+   "count": 1
+  },
+  {
+   "name": "部分和問題",
+   "count": 1
+  },
+  {
+   "name": "部分集合構成",
+   "count": 1
+  },
+  {
+   "name": "配列",
+   "count": 1
+  },
+  {
+   "name": "量化",
+   "count": 1
+  },
+  {
+   "name": "鍵共有",
+   "count": 1
+  },
+  {
+   "name": "開番地法",
+   "count": 1
+  },
+  {
+   "name": "関係代数",
+   "count": 1
+  },
+  {
+   "name": "関数従属性",
+   "count": 1
+  },
+  {
+   "name": "飢餓",
+   "count": 1
+  }
+ ]
+}

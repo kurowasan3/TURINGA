@@ -1,0 +1,101 @@
+[
+ {
+  "id": "DM-02-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DM-02",
+  "level": 1,
+  "minutes": 10,
+  "theme": "強い帰納法：切手の問題",
+  "topic": "強い帰納法：切手の問題",
+  "statement": {
+   "tex": "4円切手と5円切手がたくさんある。\\begin{enumerate}\n\\item ちょうど作ることができない最大の金額を求めよ。\n\\item (1) より大きいすべての金額が作れることを，数学的帰納法で証明せよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $11$ 円 (2) 解説のとおり"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $12=4\\cdot3,\\ 13=4\\cdot2+5,\\ 14=4+5\\cdot2,\\ 15=5\\cdot3$ は作れる。11 は $11,\\ 11-5=6,\\ 11-10=1$ がどれも4の倍数でないので作れない。(2) から12円以上はすべて作れるので，答えは $\\boldsymbol{11}$ 円。\n\n(2) **基底**：12，13，14，15円は上のとおり作れる。**帰納段階**：$n\\ge16$ とし，$12\\le k<n$ のすべての $k$ が作れると仮定する。$n-4\\ge12$ なので $n-4$ 円が作れる。そこに4円切手を1枚足すと $n$ 円になる。よって $n\\ge12$ のすべての金額が作れる。\n\n基底が4つ要るのは，帰納段階で「4つ前」に戻るためである。動的計画法で初期値がいくつ要るかと同じ考え方になる。"
+   }
+  ],
+  "idea": {
+   "tex": "帰納段階で何個前に戻るかで，必要な基底の数が決まる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 11\n(2) 証明：基底 12〜15 を示したか。n−4 が 12 以上であることを使って 4円を足したか。"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "数学的帰納法",
+   "整数",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "DM-02-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DM-02",
+  "level": 1,
+  "minutes": 10,
+  "theme": "強連結は同値関係",
+  "topic": "強連結は同値関係",
+  "statement": {
+   "tex": "有向グラフの頂点集合の上で，「$u$ から $v$ への道も $v$ から $u$ への道もある」とき $u\\sim v$ と定める。長さ0の道も道とする。\\begin{enumerate}\n\\item $\\sim$ が同値関係であることを証明せよ。\n\\item 要素が4個の集合の上の同値関係は，全部で何通りあるか。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) 解説のとおり (2) $15$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 反射律：長さ0の道があるので $u\\sim u$。対称律：定義が $u$ と $v$ について対称なので明らか。推移律：$u\\sim v,\\ v\\sim w$ なら，$u\\to v$ の道と $v\\to w$ の道をつなぐと $u\\to w$ の道になり，同様に $w\\to v\\to u$ もできるので $u\\sim w$。同値類が強連結成分である。\n\n(2) 同値関係と集合の分割は1対1に対応する。4個の要素の分割は，大きさの型ごとに $4$：1，$3+1$：4，$2+2$：3，$2+1+1$：6，$1+1+1+1$：1 なので，合計 $\\boldsymbol{15}$ 通り（ベル数）。"
+   }
+  ],
+  "idea": {
+   "tex": "同値関係は分割と同じもの。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 証明：反射・対称・推移の3つを示したか。推移律で道をつないだか。\n(2) 15"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "同値関係",
+   "強連結成分",
+   "グラフ",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

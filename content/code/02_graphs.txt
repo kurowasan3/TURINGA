@@ -1,0 +1,716 @@
+@@ C-016 | AL-05 | 1 | 幅優先探索で最短距離 | 頂点1からの辺の本数を求める | O(n + m) | graph | 6 | 16,32,64,128,256,512 | AL-05-001:キューに入る順が距離の順になることを示す:キューの中の距離を見る
+## q
+$n$ 頂点 $m$ 辺の無向グラフがある。頂点1から各頂点までの，通る辺の本数の最小値を求めよ。たどり着けない頂点は $-1$ とする。
+## in
+1行目に $n\ m$。続く $m$ 行に辺 $u\ v$（頂点は $1$〜$n$）。
+## out
+頂点 $1,\dots,n$ の答えを空白区切りで1行に。
+## sample
+6 6
+1 2
+1 3
+2 4
+3 4
+4 5
+2 3
+## edge
+1 0
+---
+3 1
+2 3
+## hints
+距離0の頂点から，距離1，距離2 … と波のように広げます。
+先に入れたものを先に取り出す入れ物（キュー）を使います。
+頂点をキューに入れるときに距離を決め，二度は入れません。
+## exp
+キューの中の頂点の距離は，いつも「$d,\dots,d,d+1,\dots,d+1$」の形をしています。だから，取り出す順は距離の順になり，最初に訪れたときの距離が最短です。各頂点は1回，各辺は2回だけ見るので $O(n+m)$。
+## cpp
+#include <iostream>
+#include <vector>
+#include <queue>
+using namespace std;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<vector<int>> g(n + 1);
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        g[a].push_back(b);
+        g[b].push_back(a);
+    }
+    //@view graph g n=n base=1 dist=d cur=u
+    vector<int> d(n + 1, -1);
+    queue<int> q;
+    d[1] = 0;
+    q.push(1);
+    while (!q.empty()) {
+        int u = q.front();
+        q.pop();
+        for (int v : g[u]) {
+            if (d[v] == -1) {
+                d[v] = d[u] + 1;
+                q.push(v);
+            }
+        }
+    }
+    for (int i = 1; i <= n; i++) cout << d[i] << (i < n ? " " : "\n");
+    return 0;
+}
+## py
+from collections import deque
+n, m = map(int, input().split())
+g = [[] for _ in range(n + 1)]
+for _ in range(m):
+    a, b = map(int, input().split())
+    g[a].append(b)
+    g[b].append(a)
+#@view graph g n=n base=1 dist=d cur=u
+d = [-1] * (n + 1)
+d[1] = 0
+q = deque([1])
+while q:
+    u = q.popleft()
+    for v in g[u]:
+        if d[v] == -1:
+            d[v] = d[u] + 1
+            q.append(v)
+print(*d[1:])
+@@ C-017 | AL-05 | 1 | 二部グラフの判定 | 深さ優先探索で2色に塗り分ける | O(n + m) | bip | 6 | 16,32,64,128,256 | DM-04-003:奇数の長さの閉路がないことと同値だと示す:塗り分けに失敗する辺を見つける
+## q
+無向グラフの頂点を，となりどうしが違う色になるように2色で塗れるか判定せよ。
+## in
+1行目に $n\ m$。続く $m$ 行に辺 $u\ v$。
+## out
+塗れるなら `Yes` とし，2行目に各頂点の色（0か1）を出力する。各連結成分でいちばん番号の小さい頂点を 0 とする。塗れないなら `No`。
+## sample
+4 4
+1 2
+2 3
+3 4
+1 4
+## edge
+3 3
+1 2
+2 3
+1 3
+---
+3 0
+## hints
+1つの頂点の色を決めると，つながった頂点の色はすべて決まります。
+連結でないこともあるので，まだ塗っていない頂点から何度も始めます。
+すでに塗ったとなりが同じ色なら失敗です。
+## exp
+深さ優先探索で，となりに反対の色を塗っていきます。矛盾が起きたとき，探索の木の道とその辺で奇数の長さの閉路ができています。逆に奇閉路があれば塗り分けは不可能です。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<vector<int>> g;
+vector<int> col;
+
+bool dfs(int u, int c) {
+    col[u] = c;
+    for (int v : g[u]) {
+        if (col[v] == c) return false;
+        if (col[v] == -1 && !dfs(v, 1 - c)) return false;
+    }
+    return true;
+}
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    g.resize(n + 1);
+    col.assign(n + 1, -1);
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        g[a].push_back(b);
+        g[b].push_back(a);
+    }
+    //@view graph g n=n base=1 dist=col cur=u
+    for (int i = 1; i <= n; i++) {
+        if (col[i] == -1 && !dfs(i, 0)) {
+            cout << "No\n";
+            return 0;
+        }
+    }
+    cout << "Yes\n";
+    for (int i = 1; i <= n; i++) cout << col[i] << (i < n ? " " : "\n");
+    return 0;
+}
+## py
+n, m = map(int, input().split())
+g = [[] for _ in range(n + 1)]
+for _ in range(m):
+    a, b = map(int, input().split())
+    g[a].append(b)
+    g[b].append(a)
+#@view graph g n=n base=1 dist=col cur=u
+col = [-1] * (n + 1)
+ok = True
+for s in range(1, n + 1):
+    if col[s] != -1:
+        continue
+    col[s] = 0
+    st = [s]
+    while st:
+        u = st.pop()
+        for v in g[u]:
+            if col[v] == -1:
+                col[v] = 1 - col[u]
+                st.append(v)
+            elif col[v] == col[u]:
+                ok = False
+if ok:
+    print('Yes')
+    print(*col[1:])
+else:
+    print('No')
+@@ C-018 | AL-05 | 2 | ダイクストラ法 | 重みつきグラフの最短距離を優先度つきキューで | O((n + m) log n) | wgraph | 5 | 16,32,64,128,256,512 | AL-05-002:取り出した頂点の距離が確定している理由と，負の辺での反例:確定する順番を図で見る
+## q
+辺の重みが正の無向グラフがある。頂点1から各頂点までの最短距離を求めよ。たどり着けない頂点は $-1$ とする。
+## in
+1行目に $n\ m$。続く $m$ 行に $u\ v\ w$（$w\ge1$）。
+## out
+頂点 $1,\dots,n$ の答えを1行に。
+## sample
+5 6
+1 2 4
+1 3 1
+3 2 2
+2 4 1
+3 4 5
+4 5 3
+## edge
+1 0
+---
+3 1
+1 2 7
+## hints
+まだ確定していない頂点のうち，仮の距離が最小のものは，もう短くなりません。なぜでしょう。
+最小のものを速く取り出すために優先度つきキューを使います。
+古い情報（今の距離より大きい値）を取り出したら，読み飛ばします。
+## exp
+仮の距離が最小の頂点 $u$ に，別の未確定の頂点を通って行こうとすると，その頂点の距離だけで $u$ の距離以上になります（重みが負でないから）。だから $u$ の距離は確定してよい。各辺で高々1回キューに入れるので $O((n+m)\log n)$。
+## cpp
+#include <iostream>
+#include <vector>
+#include <queue>
+using namespace std;
+typedef pair<int, int> P;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<vector<P>> g(n + 1);
+    for (int i = 0; i < m; i++) {
+        int a, b, w;
+        cin >> a >> b >> w;
+        g[a].push_back({b, w});
+        g[b].push_back({a, w});
+    }
+    //@view graph g n=n base=1 seen=done dist=d cur=u
+    const int INF = 1000000000;
+    vector<int> d(n + 1, INF), done(n + 1, 0);
+    priority_queue<P, vector<P>, greater<P>> q;
+    d[1] = 0;
+    q.push({0, 1});
+    while (!q.empty()) {
+        int u = q.top().second;
+        q.pop();
+        if (done[u]) continue;
+        done[u] = 1;
+        for (P e : g[u]) {
+            int v = e.first, w = e.second;
+            if (d[u] + w < d[v]) {
+                d[v] = d[u] + w;
+                q.push({d[v], v});
+            }
+        }
+    }
+    for (int i = 1; i <= n; i++) cout << (d[i] == INF ? -1 : d[i]) << (i < n ? " " : "\n");
+    return 0;
+}
+## py
+import heapq
+n, m = map(int, input().split())
+g = [[] for _ in range(n + 1)]
+for _ in range(m):
+    a, b, w = map(int, input().split())
+    g[a].append((b, w))
+    g[b].append((a, w))
+#@view graph g n=n base=1 seen=done dist=d cur=u
+INF = 10 ** 9
+d = [INF] * (n + 1)
+done = [0] * (n + 1)
+d[1] = 0
+q = [(0, 1)]
+while q:
+    _, u = heapq.heappop(q)
+    if done[u]:
+        continue
+    done[u] = 1
+    for v, w in g[u]:
+        if d[u] + w < d[v]:
+            d[v] = d[u] + w
+            heapq.heappush(q, (d[v], v))
+print(*[-1 if x == INF else x for x in d[1:]])
+@@ C-019 | AL-05 | 1 | 辞書順最小のトポロジカル順序 | 入ってくる辺が無い頂点から順に取り出す | O((n + m) log n) | dag | 6 | 16,32,64,128,256 | AL-05-004:閉路がないことと順序が作れることの同値を示す:入次数が減っていく様子を見る
+## q
+$n$ 個の作業と $m$ 個の制約「$u$ は $v$ より先」がある。制約をすべて守る順番のうち，辞書順で最小のものを求めよ。守れる順番が無ければ `-1` とする。
+## in
+1行目に $n\ m$。続く $m$ 行に $u\ v$。
+## out
+順番を空白区切りで1行に。無ければ `-1`。
+## sample
+5 4
+3 1
+1 4
+3 2
+2 4
+## edge
+2 2
+1 2
+2 1
+---
+3 0
+## hints
+最初に置けるのは，入ってくる辺が無い頂点だけです。
+置いた頂点から出る辺を消すと，新しく置ける頂点が現れます。
+置ける中で最小の番号を速く取り出すには，優先度つきキュー。
+## exp
+いつも「置ける頂点のうち最小の番号」を選べば辞書順最小になります。取り出せた頂点が $n$ 個より少なければ，残りの頂点はどれも入ってくる辺をもつので，さかのぼると必ず閉路があります。
+## cpp
+#include <iostream>
+#include <vector>
+#include <queue>
+using namespace std;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<vector<int>> g(n + 1);
+    vector<int> in(n + 1, 0), seen(n + 1, 0), order;
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        g[a].push_back(b);
+        in[b]++;
+    }
+    //@view graph g directed n=n base=1 seen=seen dist=in cur=u
+    priority_queue<int, vector<int>, greater<int>> q;
+    for (int i = 1; i <= n; i++)
+        if (in[i] == 0) q.push(i);
+    while (!q.empty()) {
+        int u = q.top();
+        q.pop();
+        seen[u] = 1;
+        order.push_back(u);
+        for (int v : g[u])
+            if (--in[v] == 0) q.push(v);
+    }
+    if ((int)order.size() < n) cout << -1 << "\n";
+    else
+        for (int i = 0; i < n; i++) cout << order[i] << (i + 1 < n ? " " : "\n");
+    return 0;
+}
+## py
+import heapq
+n, m = map(int, input().split())
+g = [[] for _ in range(n + 1)]
+deg = [0] * (n + 1)
+for _ in range(m):
+    a, b = map(int, input().split())
+    g[a].append(b)
+    deg[b] += 1
+q = [i for i in range(1, n + 1) if deg[i] == 0]
+heapq.heapify(q)
+order = []
+while q:
+    u = heapq.heappop(q)
+    order.append(u)
+    for v in g[u]:
+        deg[v] -= 1
+        if deg[v] == 0:
+            heapq.heappush(q, v)
+print(*order) if len(order) == n else print(-1)
+@@ C-020 | AL-05 | 2 | 最小全域木 | クラスカル法と素集合データ構造 | O(m log m) | wgraph | 5 | 16,32,64,128,256,512 | AL-05-003:カットの性質から，軽い辺から選んでよいことを示す:どの辺が捨てられるかを見る;DS-04-001:素集合の木の高さが log n 以下になることを示す:クラスカル法の中で使う
+## q
+重みつき無向グラフのすべての頂点をつなぐ辺の集合のうち，重みの合計の最小値を求めよ。つなげられないときは `-1` とする。
+## in
+1行目に $n\ m$。続く $m$ 行に $u\ v\ w$。
+## out
+重みの合計の最小値。
+## sample
+4 5
+1 2 1
+2 3 2
+1 3 3
+3 4 4
+2 4 5
+## edge
+1 0
+---
+3 1
+1 2 5
+## hints
+閉路ができない限り，軽い辺から順に使います。
+「2つの頂点がもうつながっているか」を速く判定する必要があります。
+素集合データ構造（Union-Find）の `find` が同じなら，つなぐと閉路ができます。
+## exp
+辺を軽い順に見て，違う集合をつなぐ辺だけを採用します。採用する辺は，その時点の集合とそれ以外を分けるカットの中で最も軽い辺なので，カットの性質から最小全域木に含めてよい。手間は並べ替えの $O(m\log m)$ が中心です。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+struct Edge {
+    int w, a, b;
+    bool operator<(const Edge &o) const { return w < o.w; }
+};
+
+vector<int> par;
+
+int find(int x) {
+    while (par[x] != x) x = par[x] = par[par[x]];
+    return x;
+}
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<Edge> e(m);
+    for (int i = 0; i < m; i++) cin >> e[i].a >> e[i].b >> e[i].w;
+    sort(e.begin(), e.end());
+    for (int i = 0; i <= n; i++) par.push_back(i);
+    long long sum = 0;
+    int used = 0;
+    for (int i = 0; i < m; i++) {
+        int x = find(e[i].a), y = find(e[i].b);
+        if (x == y) continue;
+        par[x] = y;
+        sum += e[i].w;
+        used++;
+    }
+    if (used == n - 1) cout << sum << "\n";
+    else cout << -1 << "\n";
+    return 0;
+}
+## py
+n, m = map(int, input().split())
+e = []
+for _ in range(m):
+    a, b, w = map(int, input().split())
+    e.append((w, a, b))
+e.sort()
+par = list(range(n + 1))
+
+def find(x):
+    while par[x] != x:
+        par[x] = par[par[x]]
+        x = par[x]
+    return x
+
+total = used = 0
+for w, a, b in e:
+    x, y = find(a), find(b)
+    if x != y:
+        par[x] = y
+        total += w
+        used += 1
+print(total if used == n - 1 else -1)
+@@ C-021 | AL-05 | 1 | すべての2点間の最短距離 | ワーシャル–フロイド法 | O(n³) | dwgraph | 4 | 4,8,16,32,64 | AL-05-002:負の辺があるときの最短路の考え方:中継点を増やすごとに表が変わる様子を見る
+## q
+重みつき有向グラフのすべての組 $(i,j)$ について，$i$ から $j$ への最短距離を求めよ。行けないときは `x` とする。
+## in
+1行目に $n\ m$。続く $m$ 行に $u\ v\ w$（$u$ から $v$ へ重み $w$）。
+## out
+$n$ 行 $n$ 列の表（空白区切り）。$i=j$ は 0。
+## sample
+3 4
+1 2 5
+2 3 2
+1 3 9
+3 1 1
+## edge
+1 0
+---
+2 1
+2 1 3
+## hints
+「中継してよい頂点を $1..k$ に限ったときの最短距離」を考えます。
+$k$ を1つ増やしたとき，$k$ を通るか通らないかの2通り。
+$k$ のくり返しをいちばん外側に置きます。
+## exp
+$d_k[i][j]=\min(d_{k-1}[i][j],\ d_{k-1}[i][k]+d_{k-1}[k][j])$。$k$ 行目と $k$ 列目はこの更新で変わらないので，1つの表を上書きしてよい。$k$ を内側に置くと，中継点が確定する前の値を使ってしまい正しくありません。
+## c
+#include <stdio.h>
+#define INF 1000000000
+
+int d[70][70];
+
+int main(void) {
+    int n, m;
+    scanf("%d %d", &n, &m);
+    for (int i = 1; i <= n; i++)
+        for (int j = 1; j <= n; j++) d[i][j] = i == j ? 0 : INF;
+    for (int i = 0; i < m; i++) {
+        int a, b, w;
+        scanf("%d %d %d", &a, &b, &w);
+        if (w < d[a][b]) d[a][b] = w;
+    }
+    for (int k = 1; k <= n; k++)
+        for (int i = 1; i <= n; i++)
+            for (int j = 1; j <= n; j++)
+                if (d[i][k] + d[k][j] < d[i][j]) d[i][j] = d[i][k] + d[k][j];
+    for (int i = 1; i <= n; i++)
+        for (int j = 1; j <= n; j++) {
+            if (d[i][j] >= INF) printf("x");
+            else printf("%d", d[i][j]);
+            printf(j < n ? " " : "\n");
+        }
+    return 0;
+}
+## py
+n, m = map(int, input().split())
+INF = float('inf')
+d = [[0 if i == j else INF for j in range(n)] for i in range(n)]
+for _ in range(m):
+    a, b, w = map(int, input().split())
+    d[a - 1][b - 1] = min(d[a - 1][b - 1], w)
+for k in range(n):
+    for i in range(n):
+        for j in range(n):
+            if d[i][k] + d[k][j] < d[i][j]:
+                d[i][j] = d[i][k] + d[k][j]
+for row in d:
+    print(*['x' if x == INF else x for x in row])
+@@ C-022 | AL-05 | 3 | 強連結成分の個数 | 低リンク値（タージャンの方法）を使う | O(n + m) | dgraph | 5 | 16,32,64,128,256 | DM-02-002:「互いに行き来できる」が同値関係であることを示す:同値類を1回の探索で取り出す
+## q
+有向グラフで，互いに行き来できる頂点どうしを同じ組にする。組（強連結成分）の個数と，大きさを大きい順に求めよ。
+## in
+1行目に $n\ m$。続く $m$ 行に $u\ v$（$u$ から $v$ への辺）。
+## out
+1行目に個数。2行目に大きさを大きい順に。
+## sample
+5 5
+1 2
+2 3
+3 1
+3 4
+4 5
+## edge
+1 0
+---
+4 4
+1 2
+2 1
+3 4
+4 3
+## hints
+深さ優先探索で訪れた順に番号 `ord` を付け，まだ組が決まらない頂点をスタックに積みます。
+`low[u]`：$u$ の部分木から，スタックにある頂点へ1本の辺で戻れる最小の番号。
+`low[u] == ord[u]` なら，$u$ が組の入口です。スタックから $u$ まで取り出します。
+## exp
+組の中で最初に訪れた頂点 $u$ からは，それより前の番号に戻れないので $low[u]=ord[u]$。そのときスタックの $u$ より上に残っているのは，ちょうど $u$ と同じ組の頂点です。すでに組が決まった頂点への辺は無視します。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+vector<vector<int>> g;
+vector<int> ord, low, on, st, sizes;
+int timer_ = 0;
+
+void dfs(int u) {
+    ord[u] = low[u] = ++timer_;
+    st.push_back(u);
+    on[u] = 1;
+    for (int v : g[u]) {
+        if (!ord[v]) {
+            dfs(v);
+            low[u] = min(low[u], low[v]);
+        } else if (on[v]) low[u] = min(low[u], ord[v]);
+    }
+    if (low[u] == ord[u]) {
+        int c = 0, v;
+        do {
+            v = st.back();
+            st.pop_back();
+            on[v] = 0;
+            c++;
+        } while (v != u);
+        sizes.push_back(c);
+    }
+}
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    g.resize(n + 1);
+    ord.assign(n + 1, 0);
+    low.assign(n + 1, 0);
+    on.assign(n + 1, 0);
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        g[a].push_back(b);
+    }
+    //@view graph g directed n=n base=1 seen=on dist=low cur=u
+    for (int i = 1; i <= n; i++)
+        if (!ord[i]) dfs(i);
+    sort(sizes.begin(), sizes.end(), greater<int>());
+    cout << sizes.size() << "\n";
+    for (size_t i = 0; i < sizes.size(); i++) cout << sizes[i] << (i + 1 < sizes.size() ? " " : "\n");
+    return 0;
+}
+## py
+n, m = map(int, input().split())
+g = [[] for _ in range(n + 1)]
+r = [[] for _ in range(n + 1)]
+for _ in range(m):
+    a, b = map(int, input().split())
+    g[a].append(b)
+    r[b].append(a)
+seen = [0] * (n + 1)
+order = []
+for s in range(1, n + 1):
+    if seen[s]:
+        continue
+    seen[s] = 1
+    st = [(s, 0)]
+    while st:
+        u, i = st.pop()
+        if i < len(g[u]):
+            st.append((u, i + 1))
+            v = g[u][i]
+            if not seen[v]:
+                seen[v] = 1
+                st.append((v, 0))
+        else:
+            order.append(u)
+comp = [0] * (n + 1)
+sizes = []
+for s in reversed(order):
+    if comp[s]:
+        continue
+    comp[s] = 1
+    st, c = [s], 0
+    while st:
+        u = st.pop()
+        c += 1
+        for v in r[u]:
+            if not comp[v]:
+                comp[v] = 1
+                st.append(v)
+    sizes.append(c)
+sizes.sort(reverse=True)
+print(len(sizes))
+print(*sizes)
+@@ C-023 | AL-05 | 3 | 最大流 | 増加道を幅優先探索で見つける（エドモンズ–カープ法） | O(nm²) | flow | 4 | 4,6,8,12,16,24 | AL-05-005:最大流と最小カットが等しいことを示す:残余グラフに道がないとき何が言えるか
+## q
+各辺に容量のある有向グラフで，頂点1から頂点 $n$ へ流せる量の最大値を求めよ。
+## in
+1行目に $n\ m$。続く $m$ 行に $u\ v\ c$（$u$ から $v$ へ容量 $c$）。
+## out
+最大の流量。
+## sample
+4 5
+1 2 3
+1 3 2
+2 3 1
+2 4 2
+3 4 3
+## edge
+2 1
+1 2 7
+---
+3 1
+1 2 5
+## hints
+流せる道を見つけて流すだけでは，最適にならないことがあります。「流しすぎを戻す」しくみが要ります。
+辺に $f$ 流したら，逆向きの残りの容量を $f$ 増やします。
+残りの容量が正の辺だけで 1 から $n$ への道がなくなるまでくり返します。
+## exp
+残余グラフに道がなくなったとき，1から届く頂点の集合 $S$ を考えると，$S$ から出る辺はすべて容量いっぱい，$S$ に入る辺の流れは 0 です。だから流量は $S$ のカットの容量に等しく，これ以上増やせません。いちばん短い増加道を選ぶと，回数は $O(nm)$ 回で済みます。
+## cpp
+#include <iostream>
+#include <vector>
+#include <queue>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<vector<int>> c(n + 1, vector<int>(n + 1, 0));
+    for (int i = 0; i < m; i++) {
+        int a, b, w;
+        cin >> a >> b >> w;
+        c[a][b] += w;
+    }
+    //@view graph c directed n=n base=1 matrix=1 par=par cur=u
+    int flow = 0;
+    while (true) {
+        vector<int> par(n + 1, 0);
+        queue<int> q;
+        q.push(1);
+        par[1] = -1;
+        while (!q.empty() && !par[n]) {
+            int u = q.front();
+            q.pop();
+            for (int v = 1; v <= n; v++) {
+                if (!par[v] && c[u][v] > 0) {
+                    par[v] = u;
+                    q.push(v);
+                }
+            }
+        }
+        if (!par[n]) break;
+        int f = 1000000000;
+        for (int v = n; v != 1; v = par[v]) f = min(f, c[par[v]][v]);
+        for (int v = n; v != 1; v = par[v]) {
+            c[par[v]][v] -= f;
+            c[v][par[v]] += f;
+        }
+        flow += f;
+    }
+    cout << flow << "\n";
+    return 0;
+}
+## py
+from collections import deque
+n, m = map(int, input().split())
+c = [[0] * (n + 1) for _ in range(n + 1)]
+for _ in range(m):
+    a, b, w = map(int, input().split())
+    c[a][b] += w
+flow = 0
+while True:
+    par = [0] * (n + 1)
+    par[1] = -1
+    q = deque([1])
+    while q and not par[n]:
+        u = q.popleft()
+        for v in range(1, n + 1):
+            if not par[v] and c[u][v] > 0:
+                par[v] = u
+                q.append(v)
+    if not par[n]:
+        break
+    path, v = [], n
+    while v != 1:
+        path.append((par[v], v))
+        v = par[v]
+    f = min(c[a][b] for a, b in path)
+    for a, b in path:
+        c[a][b] -= f
+        c[b][a] += f
+    flow += f
+print(flow)

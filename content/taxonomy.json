@@ -1,0 +1,339 @@
+{
+ "schema": "lemma.taxonomy/1",
+ "note": "分野ID（key）は一度決めたら変えない・再利用しない。分野を消すときは retiredNumbers に番号を移す。並びは order。",
+ "subjects": [
+  {
+   "id": "DM",
+   "name": "離散数学と論理"
+  },
+  {
+   "id": "AL",
+   "name": "アルゴリズム"
+  },
+  {
+   "id": "DS",
+   "name": "データ構造"
+  },
+  {
+   "id": "PR",
+   "name": "プログラミング"
+  },
+  {
+   "id": "TC",
+   "name": "計算理論"
+  },
+  {
+   "id": "LC",
+   "name": "論理回路"
+  },
+  {
+   "id": "CA",
+   "name": "コンピュータアーキテクチャ"
+  },
+  {
+   "id": "OS",
+   "name": "オペレーティングシステム"
+  },
+  {
+   "id": "NW",
+   "name": "ネットワーク"
+  },
+  {
+   "id": "DB",
+   "name": "データベース"
+  },
+  {
+   "id": "IT",
+   "name": "情報理論と符号"
+  },
+  {
+   "id": "CR",
+   "name": "暗号とセキュリティ"
+  },
+  {
+   "id": "PL",
+   "name": "プログラミング言語とコンパイラ"
+  },
+  {
+   "id": "ML",
+   "name": "機械学習と数値計算"
+  }
+ ],
+ "fields": [
+  {
+   "key": "DM-01",
+   "subject": "離散数学と論理",
+   "name": "命題論理と述語論理",
+   "idPrefix": "DM-01",
+   "order": 1
+  },
+  {
+   "key": "DM-02",
+   "subject": "離散数学と論理",
+   "name": "集合・関係・帰納法",
+   "idPrefix": "DM-02",
+   "order": 2
+  },
+  {
+   "key": "DM-03",
+   "subject": "離散数学と論理",
+   "name": "数え上げと確率",
+   "idPrefix": "DM-03",
+   "order": 3
+  },
+  {
+   "key": "DM-04",
+   "subject": "離散数学と論理",
+   "name": "グラフ理論",
+   "idPrefix": "DM-04",
+   "order": 4
+  },
+  {
+   "key": "AL-01",
+   "subject": "アルゴリズム",
+   "name": "計算量と漸化式",
+   "idPrefix": "AL-01",
+   "order": 5
+  },
+  {
+   "key": "AL-02",
+   "subject": "アルゴリズム",
+   "name": "探索と整列",
+   "idPrefix": "AL-02",
+   "order": 6
+  },
+  {
+   "key": "AL-03",
+   "subject": "アルゴリズム",
+   "name": "動的計画法",
+   "idPrefix": "AL-03",
+   "order": 7
+  },
+  {
+   "key": "AL-04",
+   "subject": "アルゴリズム",
+   "name": "貪欲法",
+   "idPrefix": "AL-04",
+   "order": 8
+  },
+  {
+   "key": "AL-05",
+   "subject": "アルゴリズム",
+   "name": "グラフアルゴリズム",
+   "idPrefix": "AL-05",
+   "order": 9
+  },
+  {
+   "key": "AL-06",
+   "subject": "アルゴリズム",
+   "name": "文字列アルゴリズム",
+   "idPrefix": "AL-06",
+   "order": 10
+  },
+  {
+   "key": "DS-01",
+   "subject": "データ構造",
+   "name": "リスト・スタック・キュー",
+   "idPrefix": "DS-01",
+   "order": 11
+  },
+  {
+   "key": "DS-02",
+   "subject": "データ構造",
+   "name": "木とヒープ",
+   "idPrefix": "DS-02",
+   "order": 12
+  },
+  {
+   "key": "DS-03",
+   "subject": "データ構造",
+   "name": "ハッシュ表",
+   "idPrefix": "DS-03",
+   "order": 13
+  },
+  {
+   "key": "DS-04",
+   "subject": "データ構造",
+   "name": "素集合と区間の木",
+   "idPrefix": "DS-04",
+   "order": 14
+  },
+  {
+   "key": "PR-01",
+   "subject": "プログラミング",
+   "name": "メモリとポインタ",
+   "idPrefix": "PR-01",
+   "order": 15
+  },
+  {
+   "key": "PR-02",
+   "subject": "プログラミング",
+   "name": "再帰とプログラムの正しさ",
+   "idPrefix": "PR-02",
+   "order": 16
+  },
+  {
+   "key": "TC-01",
+   "subject": "計算理論",
+   "name": "オートマトンと正規言語",
+   "idPrefix": "TC-01",
+   "order": 17
+  },
+  {
+   "key": "TC-02",
+   "subject": "計算理論",
+   "name": "文脈自由文法",
+   "idPrefix": "TC-02",
+   "order": 18
+  },
+  {
+   "key": "TC-03",
+   "subject": "計算理論",
+   "name": "計算可能性",
+   "idPrefix": "TC-03",
+   "order": 19
+  },
+  {
+   "key": "TC-04",
+   "subject": "計算理論",
+   "name": "計算複雑性",
+   "idPrefix": "TC-04",
+   "order": 20
+  },
+  {
+   "key": "LC-01",
+   "subject": "論理回路",
+   "name": "ブール代数と組合せ回路",
+   "idPrefix": "LC-01",
+   "order": 21
+  },
+  {
+   "key": "LC-02",
+   "subject": "論理回路",
+   "name": "順序回路",
+   "idPrefix": "LC-02",
+   "order": 22
+  },
+  {
+   "key": "CA-01",
+   "subject": "コンピュータアーキテクチャ",
+   "name": "数の表現",
+   "idPrefix": "CA-01",
+   "order": 23
+  },
+  {
+   "key": "CA-02",
+   "subject": "コンピュータアーキテクチャ",
+   "name": "命令とパイプライン",
+   "idPrefix": "CA-02",
+   "order": 24
+  },
+  {
+   "key": "CA-03",
+   "subject": "コンピュータアーキテクチャ",
+   "name": "キャッシュと記憶階層",
+   "idPrefix": "CA-03",
+   "order": 25
+  },
+  {
+   "key": "OS-01",
+   "subject": "オペレーティングシステム",
+   "name": "プロセスとスケジューリング",
+   "idPrefix": "OS-01",
+   "order": 26
+  },
+  {
+   "key": "OS-02",
+   "subject": "オペレーティングシステム",
+   "name": "同期とデッドロック",
+   "idPrefix": "OS-02",
+   "order": 27
+  },
+  {
+   "key": "OS-03",
+   "subject": "オペレーティングシステム",
+   "name": "仮想記憶",
+   "idPrefix": "OS-03",
+   "order": 28
+  },
+  {
+   "key": "NW-01",
+   "subject": "ネットワーク",
+   "name": "階層と性能",
+   "idPrefix": "NW-01",
+   "order": 29
+  },
+  {
+   "key": "NW-02",
+   "subject": "ネットワーク",
+   "name": "信頼性と輻輳制御",
+   "idPrefix": "NW-02",
+   "order": 30
+  },
+  {
+   "key": "DB-01",
+   "subject": "データベース",
+   "name": "関係代数と正規化",
+   "idPrefix": "DB-01",
+   "order": 31
+  },
+  {
+   "key": "DB-02",
+   "subject": "データベース",
+   "name": "トランザクション",
+   "idPrefix": "DB-02",
+   "order": 32
+  },
+  {
+   "key": "IT-01",
+   "subject": "情報理論と符号",
+   "name": "エントロピーと符号化",
+   "idPrefix": "IT-01",
+   "order": 33
+  },
+  {
+   "key": "IT-02",
+   "subject": "情報理論と符号",
+   "name": "誤り訂正符号",
+   "idPrefix": "IT-02",
+   "order": 34
+  },
+  {
+   "key": "CR-01",
+   "subject": "暗号とセキュリティ",
+   "name": "公開鍵暗号と数論",
+   "idPrefix": "CR-01",
+   "order": 35
+  },
+  {
+   "key": "CR-02",
+   "subject": "暗号とセキュリティ",
+   "name": "安全性とプロトコル",
+   "idPrefix": "CR-02",
+   "order": 36
+  },
+  {
+   "key": "PL-01",
+   "subject": "プログラミング言語とコンパイラ",
+   "name": "構文解析と意味",
+   "idPrefix": "PL-01",
+   "order": 37
+  },
+  {
+   "key": "ML-01",
+   "subject": "機械学習と数値計算",
+   "name": "数値計算と誤差",
+   "idPrefix": "ML-01",
+   "order": 38
+  },
+  {
+   "key": "ML-02",
+   "subject": "機械学習と数値計算",
+   "name": "機械学習の基礎",
+   "idPrefix": "ML-02",
+   "order": 39
+  }
+ ],
+ "retiredNumbers": [],
+ "builtinUnits": {}
+}

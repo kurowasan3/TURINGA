@@ -1,0 +1,22 @@
+// OS：スケジューリング・ページ置き換え・銀行家のアルゴリズム・アドレス変換・競合状態（実行順の総当たり）
+export const FILE_VERSION = '0.1.0';
+// procs：[{ n, at, bt, pr }]。alg：FCFS・SJF・SRTF・RR・PR（小さいほど優先・横取りなし）
+export function schedule(procs, alg, q = 2) {
+  const P = procs.map((p, i) => ({ ...p, i, rem: p.bt, end: null, first: null })); const seg = []; let t = 0, done = 0; const rq = [], inq = new Set(); const arrive = (T) => P.filter(p => p.at <= T && !inq.has(p.i)).sort((a, b) => a.at - b.at || a.i - b.i).forEach(p => { inq.add(p.i); rq.push(p); });
+  const add = (p, a, b) => { const l = seg.at(-1); if (l && l.n === p.n && l.e === a && alg !== 'RR') l.e = b; else seg.push({ n: p.n, s: a, e: b, q: rq.map(x => x.n) }); if (p.first === null) p.first = a; };
+  while (done < P.length) { arrive(t); if (!rq.length) { const nx = Math.min(...P.filter(p => !inq.has(p.i)).map(p => p.at)); seg.push({ n: null, s: t, e: nx, q: [] }); t = nx; continue; }
+    const key = { FCFS: null, RR: null, SJF: (p) => p.bt, SRTF: (p) => p.rem, PR: (p) => p.pr }[alg]; if (key) rq.sort((a, b) => key(a) - key(b) || a.at - b.at || a.i - b.i); const p = rq.shift(); let d = alg === 'RR' ? Math.min(q, p.rem) : alg === 'SRTF' ? Math.min(p.rem, Math.min(...P.filter(x => !inq.has(x.i)).map(x => x.at), Infinity) - t) : p.rem; add(p, t, t + d); t += d; p.rem -= d; arrive(t); if (p.rem > 0) rq.push(p); else { p.end = t; done++; } }
+  const st = P.map(p => ({ n: p.n, at: p.at, bt: p.bt, end: p.end, ta: p.end - p.at, wt: p.end - p.at - p.bt, rt: p.first - p.at })); const av = (k) => st.reduce((s, x) => s + x[k], 0) / st.length; let sw = 0; seg.forEach((s, i) => { if (i && seg[i - 1].n && s.n && s.n !== seg[i - 1].n) sw++; }); return { seg, st, ta: av('ta'), wt: av('wt'), rt: av('rt'), sw, end: t };
+}
+export function paging(refs, k, alg) {
+  const F = [], steps = []; let ptr = 0; const ref = []; let t = 0; const inAt = [], used = [];
+  refs.forEach((p, i) => { t++; let j = F.indexOf(p), out = null; const hit = j >= 0; if (hit) { used[j] = t; ref[j] = 1; } else { if (F.length < k) j = F.length; else if (alg === 'FIFO') j = inAt.indexOf(Math.min(...inAt)); else if (alg === 'LRU') j = used.indexOf(Math.min(...used)); else if (alg === 'OPT') { const nx = F.map(x => { const z = refs.indexOf(x, i + 1); return z < 0 ? Infinity : z; }); j = nx.indexOf(Math.max(...nx)); } else { while (ref[ptr]) { ref[ptr] = 0; ptr = (ptr + 1) % k; } j = ptr; ptr = (ptr + 1) % k; } out = F[j]; F[j] = p; inAt[j] = used[j] = t; ref[j] = 1; } steps.push({ p, hit, j, out, F: F.slice(), ref: ref.slice(), ptr }); });
+  return { steps, faults: steps.filter(s => !s.hit).length };
+}
+export function banker(avail, max, alloc) { const n = max.length, need = max.map((r, i) => r.map((x, j) => x - alloc[i][j])), work = avail.slice(), fin = new Array(n).fill(false), steps = []; for (;;) { const i = need.findIndex((r, k) => !fin[k] && r.every((x, j) => x <= work[j])); if (i < 0) break; const b = work.slice(); work.forEach((_, j) => { work[j] += alloc[i][j]; }); fin[i] = true; steps.push({ i, need: need[i], before: b, after: work.slice() }); } return { safe: fin.every(Boolean), steps, need, stuck: fin.map((f, i) => (f ? -1 : i)).filter(i => i >= 0) }; }
+// 仮想アドレスの変換。pt：ページ番号 → { f, v }（v：有効）
+export function translate(va, { page = 256, pt, tlb }) { const vpn = Math.floor(va / page), off = va % page, h = tlb.find(e => e.vpn === vpn); let fault = false, f; if (h) { f = h.f; h.u = 0; } else { const e = pt[vpn]; if (!e || !e.v) fault = true; else f = e.f; } return { va, vpn, off, hit: !!h, fault, pa: fault ? null : f * page + off, f }; }
+// 競合状態：2つのスレッドの命令の並べ方をすべて試す。命令：{ t:'load'|'add'|'store'|'lock'|'unlock', k }
+export function interleavings(A, B, x0 = 0) {
+  const out = [], rec = (i, j, x, ra, rb, lk, tr) => { if (i === A.length && j === B.length) { out.push({ x, tr }); return; } let moved = false; for (const w of [0, 1]) { const L = w ? B : A, p = w ? j : i; if (p >= L.length) continue; const o = L[p]; let X = x, r = w ? rb : ra, l = lk; if (o.t === 'load') r = x; else if (o.t === 'add') r += o.k; else if (o.t === 'store') X = r; else if (o.t === 'lock') { if (lk !== null) continue; l = w; } else if (o.t === 'unlock') l = null; moved = true; rec(i + (w ? 0 : 1), j + (w ? 1 : 0), X, w ? ra : r, w ? r : rb, l, [...tr, { w, o, x: X, ra: w ? ra : r, rb: w ? r : rb }]); } if (!moved) out.push({ dead: true, x, tr }); }; rec(0, 0, x0, 0, 0, null, []); return out;
+}

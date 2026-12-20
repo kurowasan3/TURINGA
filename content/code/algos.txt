@@ -1,0 +1,323 @@
+$$ insertion | 整列 | 挿入ソート | 整列した左側に1つずつ差し込む | O(n²) | O(1) | from=C-002 | g=ints:8 | code=C-002,C-003 | proofs=AL-02-002
+5 2 4 6 1 3
+? 逆順の列を入れると，入れ替えは何回になるでしょう。 ! $n(n-1)/2$ 回。すべての組が転倒しているためです。
+左側の整列した部分（不変条件）が1つずつ伸びます。棒の高さが値です。
+$$ merge | 整列 | マージソート | 半分に分けて整列し，併合する | O(n log n) | O(n) | from=C-003 | g=ints:8 | code=C-003 | proofs=AL-02-004
+6 5 3 1 8 7 2 4
+「呼び出し」の画面で，分割が完全二分木になることを見てください。併合では，作業用の配列に小さい方から書きます。
+$$ quick | 整列 | クイックソート | 基準の値で左右に分ける | 平均 O(n log n) | 平均 O(log n) | g=perm:8 | code=C-004 | proofs=AL-02-003
+5 2 8 1 9 3 7 4
+? すでに整列した列を入れると，呼び出しの木はどんな形になるでしょう。 ! 末尾をピボットにしているので，毎回片側が空になり，深さ $n$ の一直線になります（最悪の $O(n^2)$）。
+末尾の要素をピボットにして，それ以下のものを左に集めます。分割が終わるとピボットの場所が決まります。
+#include <stdio.h>
+
+void swap(int *x, int *y) {
+    int t = *x;
+    *x = *y;
+    *y = t;
+}
+
+int partition(int *a, int l, int r) {
+    int pivot = a[r], i = l;
+    for (int j = l; j < r; j++) {
+        if (a[j] <= pivot) {
+            swap(&a[i], &a[j]);
+            i++;
+        }
+    }
+    swap(&a[i], &a[r]);
+    return i;
+}
+
+void qsort_(int *a, int l, int r) {
+    if (l >= r) return;
+    int m = partition(a, l, r);
+    qsort_(a, l, m - 1);
+    qsort_(a, m + 1, r);
+}
+
+int main(void) {
+    int n, a[4100];
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    qsort_(a, 0, n - 1);
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+    return 0;
+}
+$$ heapsort | 整列 | ヒープソート | 最大ヒープの先頭を後ろへ送る | O(n log n) | O(1) | g=ints:8 | code=C-027 | proofs=DS-02-002
+4 10 3 5 1 8 7
+配列をそのまま木として描いています（番号 i の子は 2i+1 と 2i+2）。前半でヒープを作り，後半で最大値を1つずつ末尾へ移します。
+#include <stdio.h>
+
+void sift(int *a, int p, int size) {
+    while (2 * p + 1 < size) {
+        int c = 2 * p + 1;
+        if (c + 1 < size && a[c + 1] > a[c]) c++;
+        if (a[c] <= a[p]) return;
+        int t = a[p];
+        a[p] = a[c];
+        a[c] = t;
+        p = c;
+    }
+}
+
+int main(void) {
+    int n, a[4100];
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    //@view tree a n=n
+    for (int i = n / 2 - 1; i >= 0; i--) sift(a, i, n);
+    for (int size = n - 1; size > 0; size--) {
+        int t = a[0];
+        a[0] = a[size];
+        a[size] = t;
+        sift(a, 0, size);
+    }
+    for (int i = 0; i < n; i++) printf("%d ", a[i]);
+    printf("\n");
+    return 0;
+}
+$$ bsearch | 探索 | 二分探索 | 範囲を半分にしていく | O(log n) | O(1) | from=C-001 | code=C-001,C-005 | proofs=AL-02-001
+8 2|1 3 4 6 8 9 11 15|8 10
+`lo` と `hi` の間が，答えのありうる範囲です。不変条件が毎回成り立つことを「出力」の画面で確かめられます。
+$$ hash | 探索 | ハッシュ表（線形探査） | 余りで場所を決め，ふさがっていたら隣へ | 平均 O(1) | O(m) | from=C-030 | code=C-030 | proofs=DS-03-001,DS-03-002
+11 7|22 41 53 46 30 13 1
+`h` が次々に右へずれるのが衝突です。埋まったマスのかたまりがどう育つかを見てください。
+$$ kmp | 探索 | KMP 法 | 合わなかったときに戻る場所を先に計算する | O(n + m) | O(m) | from=C-033 | g=kmp:12 | code=C-033 | proofs=AL-06-001,AL-06-002
+abababcabab|ababc
+前半で失敗関数 f を作り，後半で照合します。文字列 t の位置 i は決して戻りません。
+$$ bfs | グラフ | 幅優先探索 | 近い頂点から順に訪れる | O(n + m) | O(n) | from=C-016 | g=graph:7 | code=C-016 | proofs=AL-05-001
+7 8|1 2|1 3|2 4|3 4|3 5|4 6|5 6|6 7
+濃い丸が今の頂点，薄い丸が訪れた頂点，横の数が距離です。キュー q の中の頂点の距離は，いつも高々2種類です。
+$$ dfs | グラフ | 深さ優先探索（再帰） | 行けるところまで進んで戻る | O(n + m) | O(n) | g=graph:7 | code=C-017,C-022
+7 7|1 2|1 3|2 4|2 5|3 6|6 7|3 7
+行きの時刻と帰りの時刻を記録します。「呼び出し」の木が，深さ優先探索の木そのものです。
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<vector<int>> g;
+vector<int> in, out, seen;
+int now = 0;
+
+void dfs(int u) {
+    seen[u] = 1;
+    in[u] = ++now;
+    for (int v : g[u])
+        if (!seen[v]) dfs(v);
+    out[u] = ++now;
+}
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    g.resize(n + 1);
+    in.assign(n + 1, 0);
+    out.assign(n + 1, 0);
+    seen.assign(n + 1, 0);
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        g[a].push_back(b);
+        g[b].push_back(a);
+    }
+    //@view graph g n=n base=1 seen=seen dist=in cur=u
+    for (int i = 1; i <= n; i++)
+        if (!seen[i]) dfs(i);
+    for (int i = 1; i <= n; i++) cout << i << ": " << in[i] << "-" << out[i] << "\n";
+    return 0;
+}
+$$ dijkstra | グラフ | ダイクストラ法 | 仮の距離が最小の頂点を確定していく | O((n + m) log n) | O(n + m) | from=C-018 | g=wgraph:6 | code=C-018 | proofs=AL-05-002
+5 6|1 2 4|1 3 1|3 2 2|2 4 1|3 4 5|4 5 3
+薄い丸が確定した頂点，横の数が仮の距離です。優先度つきキュー q には古い情報が残ることがあります。
+$$ topo | グラフ | トポロジカルソート | 入ってくる辺が無い頂点から取り出す | O((n + m) log n) | O(n) | from=C-019 | g=dag:6 | code=C-019 | proofs=AL-05-004
+5 4|3 1|1 4|3 2|2 4
+頂点の横の数は，残っている「入ってくる辺」の本数です。0 になった頂点がキューに入ります。
+$$ kruskal | グラフ | クラスカル法 | 軽い辺から，閉路を作らないものを採用 | O(m log m) | O(n) | from=C-020 | g=wgraph:5 | code=C-020,C-029 | proofs=AL-05-003
+4 5|1 2 1|2 3 2|1 3 3|3 4 4|2 4 5
+配列 par が素集合の木を表します。x と y が同じ根になった辺は捨てられます。
+$$ floyd | グラフ | ワーシャル–フロイド法 | 中継してよい頂点を1つずつ増やす | O(n³) | O(n²) | from=C-021 | g=dwgraph:4 | code=C-021
+4 5|1 2 3|2 3 1|3 4 2|4 1 4|1 3 9
+k が1つ増えるごとに，k 行目と k 列目を使って表が更新されます。
+$$ knapsack | 動的計画法 | 0-1 ナップサック | 品物を1つずつ増やして表を埋める | O(nW) | O(nW) | from=C-010 | code=C-010 | proofs=AL-03-001,TC-04-003
+4 7|1 1|3 4|4 5|5 7
+書き込んだマスと，そのとき読んだ上の行の2つのマスに色が付きます。
+$$ lcs | 動的計画法 | 最長共通部分列 | 表を埋め，逆にたどって復元する | O(nm) | O(nm) | from=C-011 | g=str2:6 | code=C-011,C-013 | proofs=AL-03-003
+abcbdab|bdcaba
+文字が一致したマスだけ，斜め上から1増えます。最後に右下から戻ります。
+$$ lis | 動的計画法 | 最長増加部分列 | 長さごとの最小の末尾を保つ | O(n log n) | O(n) | from=C-012 | g=perm:8 | code=C-012 | proofs=AL-03-002
+8|3 1 4 1 5 9 2 6
+配列 tail はいつも増加列です。大きさが増えたときだけ，最長の長さが伸びます。
+$$ fib | 再帰 | フィボナッチ：素朴な再帰とメモ化 | 同じ計算のくり返しを表で防ぐ | O(φⁿ) → O(n) | O(n) | g=one:6 | tab=calls | code=C-036 | proofs=AL-01-002
+6
+? `slow(6)` は `slow(2)` を何回計算するでしょう。 ! 5回です（「呼び出し」の木で数えられます）。
+前半が素朴な再帰，後半が表 memo を使う再帰です。呼び出しの木の大きさを見比べてください。
+#include <stdio.h>
+
+long long memo[91];
+
+long long slow(int n) {
+    if (n < 2) return n;
+    return slow(n - 1) + slow(n - 2);
+}
+
+long long fast(int n) {
+    if (n < 2) return n;
+    if (memo[n]) return memo[n];
+    return memo[n] = fast(n - 1) + fast(n - 2);
+}
+
+int main(void) {
+    int n;
+    scanf("%d", &n);
+    printf("%lld\n", slow(n));
+    printf("%lld\n", fast(n));
+    return 0;
+}
+$$ hanoi | 再帰 | ハノイの塔 | 大きい円盤を動かすために小さい方をどける | O(2ⁿ) | O(n) | from=C-008 | tab=calls | code=C-008 | proofs=PR-02-003
+3
+呼び出しの木は完全二分木です。スタックの深さは n+1 までしか伸びません。
+$$ queens | 再帰 | N クイーン（バックトラック） | 置いてみて，だめなら戻る | 指数時間 | O(n) | tab=struct | code=C-036
+4
+列 col[r] は，r 行目のクイーンの場所です。だめだと分かった時点で枝を切ります。
+#include <stdio.h>
+
+int n, col[12], count = 0;
+
+int ok(int r, int c) {
+    for (int i = 0; i < r; i++)
+        if (col[i] == c || col[i] - c == r - i || c - col[i] == r - i) return 0;
+    return 1;
+}
+
+void place(int r) {
+    if (r == n) {
+        count++;
+        for (int i = 0; i < n; i++) printf("%d ", col[i]);
+        printf("\n");
+        return;
+    }
+    for (int c = 0; c < n; c++) {
+        if (ok(r, c)) {
+            col[r] = c;
+            place(r + 1);
+            col[r] = -1;
+        }
+    }
+}
+
+int main(void) {
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) col[i] = -1;
+    place(0);
+    printf("%d\n", count);
+    return 0;
+}
+$$ expr | 再帰 | 再帰下降の構文解析 | 文法の規則を関数にする | O(n) | O(深さ) | from=C-040 | tab=calls | g=expr:5 | code=C-040 | proofs=PL-01-001
+2+3*(7-4)
+呼び出しの木が，式の構文木とほぼ同じ形になります。
+$$ list | データ構造とメモリ | 連結リストの反転 | next のつなぎ替えだけで向きを変える | O(n) | O(1) | from=C-026 | code=C-026 | proofs=PR-01-001
+6 3|1 2 3 4 5 6
+節点の上の名前は，その節点を指している変数です。「メモリ」の画面では，同じ様子を番地で見られます。
+$$ bst | データ構造とメモリ | 二分探索木 | 小さければ左，大きければ右 | O(高さ) | O(n) | from=C-028 | code=C-028 | proofs=DS-02-003
+9|insert 5|insert 2|insert 8|insert 1|insert 3|insert 9|delete 5|find 8|delete 1
+? 1, 2, 3, 4, 5 の順に挿入すると，木はどんな形になるでしょう。 ! 右にだけ伸びる一直線（高さ5）になります。
+削除で子が2つある節点は，右の部分木の最小値で置き換えます。
+$$ queue2 | データ構造とメモリ | 2つのスタックでキュー | 必要になったときだけ移し替える | 償却 O(1) | O(n) | from=C-025 | code=C-025,C-032 | proofs=DS-01-001
+7|push 1|push 2|push 3|pop|push 4|pop|pop
+`in` から `out` へまとめて移る瞬間だけ重く，残りは軽い操作です。
+$$ unionfind | データ構造とメモリ | 素集合データ構造 | 組を木で表す | O(log n) | O(n) | from=C-029 | code=C-029,C-020 | proofs=DS-04-001
+6 6|0 1 2|0 3 4|0 1 3|0 5 6|1 2 4|1 1 5
+par[i] は i の親です。小さい組の根が，大きい組の根の下に付きます。
+$$ segtree | データ構造とメモリ | セグメント木 | 区間の最小値を木で持つ | O(log n) | O(n) | from=C-031 | code=C-031 | proofs=DS-04-002
+8 2|5 3 8 6 2 7 4 9|2 2 7|1 5 10
+葉が元の数列，上の節点が下の2つの最小値です（番号1が根）。
+$$ vector | データ構造とメモリ | 伸びる配列の仕組み | いっぱいになったら2倍の領域へ引っ越す | 償却 O(1) | O(n) | g=one:9 | tab=mem | proofs=AL-01-004
+9
+「メモリ」の画面で，realloc のたびに番地が変わり，古い領域が解放される様子を見てください。
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct {
+    int *data;
+    int size, cap;
+} Vec;
+
+int moved = 0;
+
+void push(Vec *v, int x) {
+    if (v->size == v->cap) {
+        int cap = v->cap ? v->cap * 2 : 1;
+        int *d = malloc(cap * sizeof(int));
+        for (int i = 0; i < v->size; i++) {
+            d[i] = v->data[i];
+            moved++;
+        }
+        free(v->data);
+        v->data = d;
+        v->cap = cap;
+    }
+    v->data[v->size++] = x;
+}
+
+int main(void) {
+    int n;
+    scanf("%d", &n);
+    Vec v = {NULL, 0, 0};
+    for (int i = 0; i < n; i++) push(&v, i * i);
+    printf("size=%d cap=%d moved=%d\n", v.size, v.cap, moved);
+    free(v.data);
+    return 0;
+}
+$$ pointers | データ構造とメモリ | ポインタと値渡し | 番地を渡すと，呼び出し元の変数を変えられる | O(1) | O(1) | tab=mem | code=C-026 | proofs=PR-01-001,PR-01-003
+3 5
+`wrong` は写しを入れ替えるだけで，`right` は番地の先を入れ替えます。矢印がどこを指すかを見てください。
+#include <stdio.h>
+
+void wrong(int x, int y) {
+    int t = x;
+    x = y;
+    y = t;
+}
+
+void right(int *x, int *y) {
+    int t = *x;
+    *x = *y;
+    *y = t;
+}
+
+int main(void) {
+    int a, b;
+    scanf("%d %d", &a, &b);
+    wrong(a, b);
+    printf("%d %d\n", a, b);
+    right(&a, &b);
+    printf("%d %d\n", a, b);
+    int m[4] = {1, 2, 3, 4};
+    int *p = m;
+    p += 2;
+    *p = 30;
+    printf("%d %d\n", m[2], *(p + 1));
+    return 0;
+}
+$$ membugs | データ構造とメモリ | メモリのまちがい | 解放忘れと，解放した後の使用 | — | — | tab=mem | proofs=PR-01-002
+0
+? 入力を 1 に変えると何が起きるでしょう。 ! 解放した領域を読むので「解放済みのメモリを使いました」と止まります。本物の環境では，たまたま動いて見えることもあります。
+最初の `malloc` の領域は，`p` が別の場所を指した瞬間に「どこからも指されていない」状態（リーク）になります。
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    int mode;
+    scanf("%d", &mode);
+    int *p = malloc(3 * sizeof(int));
+    for (int i = 0; i < 3; i++) p[i] = i + 1;
+    p = malloc(2 * sizeof(int));
+    p[0] = 10;
+    p[1] = 20;
+    int *q = p;
+    free(p);
+    if (mode == 1) printf("%d\n", q[0]);
+    return 0;
+}

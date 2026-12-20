@@ -1,0 +1,102 @@
+[
+ {
+  "id": "CA-02-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "CA-02",
+  "level": 1,
+  "minutes": 8,
+  "theme": "実行時間と CPI",
+  "topic": "実行時間と CPI",
+  "statement": {
+   "tex": "あるプログラムの命令の割合と CPI（1命令あたりのクロック数）は，演算 50%・1，ロードとストア 30%・3，分岐 20%・2 である。\\begin{enumerate}\n\\item 平均の CPI を求めよ。\n\\item $10^9$ 命令を $2\\,\\mathrm{GHz}$ で実行する時間は何秒か。\n\\item ロードとストアの CPI を2にすると，全体は何倍速くなるか（分数で答えよ）。\n\\item プログラムの80%の部分だけを4倍速くすると，全体は何倍速くなるか。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $1.8$ (2) $0.9$ 秒 (3) $\\dfrac65$ 倍 (4) $2.5$ 倍"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $0.5\\cdot1+0.3\\cdot3+0.2\\cdot2=\\boldsymbol{1.8}$。(2) $10^9\\times1.8/(2\\times10^9)=\\boldsymbol{0.9}$ 秒。(3) CPI は $1.5$ になるので $1.8/1.5=\\boldsymbol{1.2}$ 倍。(4) アムダールの法則：$1/(0.2+0.8/4)=1/0.4=\\boldsymbol{2.5}$ 倍。残りの20%があるので，どんなに速くしても5倍を超えない。"
+   }
+  ],
+  "idea": {
+   "tex": "時間＝命令数×CPI÷周波数。速くできない部分が上限を決める。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 1.8\n(2) 0.9\n(3) 6/5\n(4) 5/2"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "CPI",
+   "性能",
+   "アムダールの法則",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "CA-02-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "CA-02",
+  "level": 2,
+  "minutes": 14,
+  "theme": "データハザードと分岐",
+  "topic": "データハザードと分岐",
+  "statement": {
+   "tex": "IF・ID・EX・MEM・WB の5段パイプラインを考える。書き込みは WB の前半，レジスタの読み出しは ID の後半に行う。分岐は EX で決まり，分岐しないと予測して続きを取り込む。次の命令列を実行する。\n\n(i) lw t0, 0(a0)　(ii) add t1, t0, t0　(iii) sub t2, t1, t0　(iv) sw t2, 0(a0)\\begin{enumerate}\n\\item フォワーディングがないとき，停止（ストール）の合計は何サイクルか。\n\\item フォワーディングがあるとき，停止の合計は何サイクルか。\n\\item (2) のとき，4命令が終わるまでの総サイクル数を求めよ。\n\\item 命令の20%が分岐で，その半分が実際に分岐するとき，分岐だけによる CPI の増加を求めよ（停止はほかにないとする）。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $6$ (2) $1$ (3) $9$ (4) $0.2$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 直前の命令の結果を使うと2サイクル待つ。(i)→(ii)，(ii)→(iii)，(iii)→(iv) の3か所で $\\boldsymbol6$。(2) 演算の結果は EX の直後に渡せるが，ロードの結果は MEM の後なので，ロード直後の使用だけ1サイクル待つ。$\\boldsymbol1$。(3) 停止がなければ $5+3=8$，1を足して $\\boldsymbol9$。(4) EX で決まるので，分岐したとき取り込んだ2命令を捨てる。$0.2\\times0.5\\times2=\\boldsymbol{0.2}$。"
+   }
+  ],
+  "idea": {
+   "tex": "ロード直後の使用だけは，フォワーディングでも1つ待つ。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 6\n(2) 1\n(3) 9\n(4) 0.2"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "パイプライン",
+   "ハザード",
+   "フォワーディング",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

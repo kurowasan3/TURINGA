@@ -1,0 +1,101 @@
+[
+ {
+  "id": "DS-03-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DS-03",
+  "level": 0,
+  "minutes": 7,
+  "theme": "線形探査を手で動かす",
+  "topic": "線形探査を手で動かす",
+  "statement": {
+   "tex": "大きさ $7$ の表で $h(x)=x\\bmod7$ とし，衝突したら右どなりへ（端なら先頭へ）進む。$10,3,17,5$ をこの順に入れる。\\begin{enumerate}\n\\item $10,3,17,5$ が入る場所（番号0〜6）を順に答えよ。\n\\item この後 24 を探す（入っていない）とき，空きに当たるまでに調べるマスの数を，その空きも含めて答えよ。\n\\item 3 を削除してマスを空にすると，その後の検索で何が起きるか。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $(3,4,5,6)$ (2) $5$ (3) 17 が見つからなくなる"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) $10\\bmod7=3$ で3番。3は3番がふさがり4番。$17\\bmod7=3$ で3,4がふさがり5番。5は5番がふさがり $\\boldsymbol6$ 番。(2) $24\\bmod7=3$ から 3,4,5,6 を見て，0番が空き。$\\boldsymbol5$ マス。(3) 17 を探すと3番，次の4番が空なので「無い」と判断してしまう。削除したマスには「削除ずみ」の印を付ける必要がある。"
+   }
+  ],
+  "idea": {
+   "tex": "空きで検索が止まるので，削除には印が要る。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) (3, 4, 5, 6)\n(2) 5\n(3) 選択{ 17 が見つからなくなる | 10 が見つからなくなる | 24 が見つかってしまう | 何も問題は起きない }"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "ハッシュ",
+   "開番地法",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "DS-03-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DS-03",
+  "level": 2,
+  "minutes": 12,
+  "theme": "探す回数の期待値",
+  "topic": "探す回数の期待値",
+  "statement": {
+   "tex": "マスが $m$ 個のハッシュ表に $n$ 個が入っている。占有率を $\\alpha=n/m$ とする。\\begin{enumerate}\n\\item 連鎖法（同じ場所のものをリストでつなぐ）で，無いキーを探すときに見る要素の数の期待値を $\\alpha$ で表せ（ハッシュ値は一様とする）。\n\\item 開番地法で，調べる順番がでたらめな並べ替えとみなせるとき，無いキーを探すときに調べるマスの数の期待値は約 $1/(1-\\alpha)$ である。$\\alpha=0.9$ のときの値を求めよ。\n\\item $m=365$ のとき，でたらめに入れて衝突が起きる確率が初めて $1/2$ を超える $n$ を求めよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $\\alpha$ (2) $10$ (3) $23$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) リストの長さの平均は $n/m=\\boldsymbol\\alpha$。$m$ を $n$ に比例して増やせば定数になる。(2) $1/(1-0.9)=\\boldsymbol{10}$。$\\alpha=0.5$ なら2回で済む。(3) 衝突しない確率は $\\prod_{i=0}^{n-1}(1-i/365)$。$n=22$ で約 $0.524$，$n=23$ で約 $0.493$ なので $\\boldsymbol{23}$。およそ $1.18\\sqrt m$ で，$m$ に比べてとても少ない数で衝突が起きる。"
+   }
+  ],
+  "idea": {
+   "tex": "占有率が1に近づくと急に遅くなる。衝突は √m 個ほどで起きる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) α\n(2) 10\n(3) 23"
+  },
+  "value": 3,
+  "methods": [],
+  "tags": [
+   "ハッシュ",
+   "期待値",
+   "誕生日のパラドックス",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

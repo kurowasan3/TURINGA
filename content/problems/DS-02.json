@@ -1,0 +1,152 @@
+[
+ {
+  "id": "DS-02-001",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DS-02",
+  "level": 0,
+  "minutes": 7,
+  "theme": "ヒープの操作",
+  "topic": "ヒープの操作",
+  "statement": {
+   "tex": "最大ヒープを配列 $(16,14,10,8,7,9,3,2,4,1)$ で表す（番号は1から。$i$ の子は $2i,2i+1$）。\\begin{enumerate}\n\\item 最大値を取り除く（末尾を先頭に移して沈める）。その後の配列の先頭の3つを順に答えよ。\n\\item もとのヒープに15を加える。15が落ち着く場所の番号を求めよ。\n\\item $n$ 個の要素のヒープの高さ（根だけなら0）を選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $(14,8,10)$ (2) $2$ (3) $\\lfloor\\log_2n\\rfloor$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 1 を先頭に置いて沈める：子 14,10 の大きい方14と交換，次に子 8,7 の 8 と交換，次に子 2,4 の 4 と交換。$(14,8,10,4,7,9,3,2,1)$。(2) 末尾の11番に置く。親5番(7)と交換，親2番(14)と交換，親1番(16)より小さいので止まる。$\\boldsymbol2$ 番。(3) 深さ $h$ までで $2^{h+1}-1$ 個入るので $\\lfloor\\log_2n\\rfloor$。"
+   }
+  ],
+  "idea": {
+   "tex": "沈めるときは大きい方の子と，浮かせるときは親と比べる。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) (14, 8, 10)\n(2) 2\n(3) 選択{ $\\lfloor\\log_2 n\\rfloor$ | $\\lceil n/2\\rceil$ | $\\log_2(n+1)$ を切り上げたもの | $n-1$ }"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "ヒープ",
+   "優先度つきキュー",
+   "計算"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "DS-02-002",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DS-02",
+  "level": 3,
+  "minutes": 12,
+  "theme": "ヒープの構築が線形時間で済むこと",
+  "topic": "ヒープの構築が線形時間で済むこと",
+  "statement": {
+   "tex": "$n$ 個の要素の配列を，後ろの節点から順に沈めて（sift-down）ヒープにする。高さ $h$ の節点を沈める手間を $h$ とする（葉の高さは0）。\\begin{enumerate}\n\\item $n=2^{k+1}-1$ のとき，手間の合計を $n$ と $k$ で表せ。\n\\item (1) から，ヒープの構築が $O(n)$ であることを示せ。\n\\item 上から1つずつ挿入して浮かせる（sift-up）方法の最悪の手間の増え方を選べ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $n-k-1$ (2) 解説のとおり (3) $\\Theta(n\\log n)$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 高さ $h$ の節点は $2^{k-h}$ 個ある。$S=\\sum_{h=0}^kh2^{k-h}$。$2S-S$ を計算すると $S=2^{k}+2^{k-1}+\\dots+2-k=2^{k+1}-2-k=\\boldsymbol{n-k-1}$。\n\n(2) $S<n$ なので $O(n)$。半分の節点は葉で手間0，1/4 は手間1，… と，多くの節点の手間が小さいためである。\n\n(3) 浮かせる方法では，深い所にある半分以上の節点がそれぞれ $\\log n$ 段近く動きうるので $\\Theta(n\\log n)$。"
+   }
+  ],
+  "idea": {
+   "tex": "節点の多い下の方ほど，沈める手間が小さい。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) n-k-1\n(2) 証明：合計が n 未満であることを述べたか。\n(3) 選択{ $\\Theta(n\\log n)$ | $\\Theta(n)$ | $\\Theta(n^2)$ | $\\Theta(\\log n)$ }"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "ヒープ",
+   "計算量",
+   "級数",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ },
+ {
+  "id": "DS-02-003",
+  "schema": "lemma.problem/1",
+  "kind": "written",
+  "field": "DS-02",
+  "level": 3,
+  "minutes": 15,
+  "theme": "AVL 木の高さ",
+  "topic": "AVL 木の高さ",
+  "statement": {
+   "tex": "どの節点でも左右の部分木の高さの差が1以下の二分探索木を AVL 木という（節点1つの高さを1とする）。高さ $h$ の AVL 木の節点の最小の個数を $N(h)$ とする。\\begin{enumerate}\n\\item $N(5)$ を求めよ。\n\\item $N(h)=F_{h+2}-1$ を証明せよ（$F_1=F_2=1$ のフィボナッチ数）。\n\\item 節点が1000個の AVL 木の高さの最大値を求めよ。\n\\end{enumerate}"
+  },
+  "answer": {
+   "tex": "(1) $12$ (2) 解説のとおり (3) $14$"
+  },
+  "solutions": [
+   {
+    "id": "main",
+    "kind": "main",
+    "tex": "(1) 最小の木は，片方の高さが $h-1$，もう片方が $h-2$ のときで，$N(h)=1+N(h-1)+N(h-2)$，$N(1)=1,\\ N(2)=2$。$N(3)=4,\\ N(4)=7,\\ N(5)=\\boldsymbol{12}$。\n\n(2) 帰納法。$N(1)=1=F_3-1$，$N(2)=2=F_4-1$。$N(h)=1+(F_{h+1}-1)+(F_h-1)=F_{h+2}-1$。\n\n(3) $N(h)\\le1000$ となる最大の $h$。$F_{16}=987,\\ F_{17}=1597$ より $N(14)=986,\\ N(15)=1596$。よって $\\boldsymbol{14}$。$F_h$ は約 $1.618^h$ で増えるので，高さは約 $1.44\\log_2n$ 以下になる。"
+   }
+  ],
+  "idea": {
+   "tex": "いちばんやせた木を考える。フィボナッチ数で増えるので高さは対数。"
+  },
+  "grading": {
+   "format": "lemma-input/1",
+   "spec": "(1) 12\n(2) 証明：漸化式 N(h)=1+N(h−1)+N(h−2) と2つの基底を使ったか。\n(3) 14"
+  },
+  "value": 2,
+  "methods": [],
+  "tags": [
+   "AVL木",
+   "平衡木",
+   "フィボナッチ数",
+   "数学的帰納法",
+   "証明"
+  ],
+  "provenance": {
+   "created": "2026-12-21"
+  },
+  "quality": {
+   "status": "published",
+   "checks": {
+    "dual": false,
+    "sympy": false,
+    "human": false
+   },
+   "verified": false
+  }
+ }
+]

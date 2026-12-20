@@ -1,0 +1,168 @@
+// Python の実行・トレースをする Python のプログラム（Pyodide の CPython の中で動く。CPython 3.12 以上でも動く）
+//   sys.settrace で1行ごとに止まり，フレームと，そこから指されるオブジェクトを書き写す。形は cruntime.js のトレースと同じ。
+export const FILE_VERSION = '0.1.0';
+export const PY = String.raw`
+import sys, io, ast, json, time, types, collections, traceback, re
+_FILE = '<main>'
+class _Stop(BaseException): pass
+class _Out(io.TextIOBase):
+    def __init__(self, lim): self.b = []; self.n = 0; self.lim = lim
+    def writable(self): return True
+    def write(self, s):
+        self.b.append(s); self.n += len(s)
+        if self.n > self.lim: raise _Stop('出力が多すぎます')
+        return len(s)
+    def value(self): return ''.join(self.b)
+
+_PRIM = (int, float, bool, type(None), complex)
+def _prim(x):
+    if x is None: return {'v': 'None', 'nn': 1}
+    if x is True or x is False: return {'v': int(x), 'b': 1}
+    if isinstance(x, int): return {'v': x if abs(x) < 2**53 else str(x)[:200]}
+    if isinstance(x, float): return {'v': x if x == x and abs(x) != float('inf') else repr(x), 'f': 1}
+    return {'v': repr(x)[:80]}
+
+class _Snap:
+    def __init__(self, cap, caph): self.cap, self.caph = cap, caph
+    def val(self, x, q):
+        if isinstance(x, _PRIM): return _prim(x)
+        if isinstance(x, str): return {'k': 'str', 'v': x[:400], 'n': len(x)}
+        if isinstance(x, (types.FunctionType, types.BuiltinFunctionType, types.MethodType, type)): return {'v': '関数' if not isinstance(x, type) else 'クラス', 'fnv': 1}
+        if isinstance(x, tuple) and len(x) <= 8 and all(isinstance(y, _PRIM) or isinstance(y, str) for y in x):
+            return {'k': 'arr', 'cls': 'tuple', 'n': len(x), 'el': [self.val(y, q) for y in x]}
+        i = id(x)
+        if i not in q[0]: q[0][i] = x; q[1].append(i)
+        return {'p': i, 'to': type(x).__name__}
+    def obj(self, x, q):
+        V, c = self.val, self.cap
+        t = type(x).__name__
+        def it(y): return [V(v, q) for _, v in zip(range(c), y)]
+        if isinstance(x, (list, tuple, collections.deque, bytearray, bytes, range)): return {'k': 'arr', 'cls': t, 'n': len(x), 'el': it(x)}
+        if isinstance(x, (set, frozenset)):
+            try: y = sorted(x)
+            except TypeError: y = x
+            return {'k': 'set', 'n': len(x), 'el': it(y)}
+        if isinstance(x, dict): return {'k': 'map', 'n': len(x), 'el': [{'k': 'st', 'ty': '', 'f': [['first', V(a, q)], ['second', V(b, q)]]} for _, (a, b) in zip(range(c), x.items())]}
+        d = getattr(x, '__dict__', None)
+        if d is None and hasattr(type(x), '__slots__'): d = {k: getattr(x, k) for k in type(x).__slots__ if hasattr(x, k)}
+        if d is not None and not isinstance(x, types.ModuleType) and type(x).__module__ == '__main__': return {'k': 'st', 'ty': t, 'f': [[k, V(v, q)] for k, v in list(d.items())[:c]]}
+        return {'v': repr(x)[:80]}
+
+def _hide(k, v): return k.startswith('__') or isinstance(v, (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type)) or k in ('is_sorted', '_')
+
+def _static(tree):
+    loops, recs = [], []
+    def src(n):
+        try: return ast.unparse(n)
+        except Exception: return ''
+    def walk(n, d, fn):
+        for c in ast.iter_child_nodes(n):
+            if isinstance(c, (ast.FunctionDef, ast.Lambda)):
+                nm = getattr(c, 'name', 'ラムダ')
+                k = sum(1 for z in ast.walk(c) if isinstance(z, ast.Call) and ((isinstance(z.func, ast.Name) and z.func.id == nm) or (isinstance(z.func, ast.Attribute) and z.func.attr == nm)))
+                if k: recs.append({'n': nm, 'l': c.lineno, 'calls': k})
+                walk(c, 0, nm)
+            elif isinstance(c, ast.For): loops.append({'l': c.lineno, 'kind': 'for', 'head': src(c.iter), 'depth': d, 'fn': fn}); walk(c, d + 1, fn)
+            elif isinstance(c, ast.While): loops.append({'l': c.lineno, 'kind': 'while', 'head': src(c.test), 'depth': d, 'fn': fn}); walk(c, d + 1, fn)
+            elif isinstance(c, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)):
+                for i, g in enumerate(c.generators): loops.append({'l': c.lineno, 'kind': 'for', 'head': src(g.iter), 'depth': d + i, 'fn': fn})
+                walk(c, d + len(c.generators), fn)
+            else: walk(c, d, fn)
+    walk(tree, 0, 'main')
+    return {'loops': loops, 'recs': recs}
+
+def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, caph=300, time_limit=10):
+    res = {'ok': True, 'out': '', 'err': '', 'warns': [], 'steps': [], 'inv': [], 'ops': 0, 'heap': 0, 'stack': 0, 'leaks': [], 'dirs': []}
+    lines = src.split('\n')
+    inv = {}
+    for i, s in enumerate(lines):
+        m = re.match(r'^(.*?)#\s*@(inv|view)\s+(.*)$', s)
+        if not m: continue
+        if m.group(2) == 'view': res['dirs'].append({'l': i + 1, 'v': m.group(3).strip()}); continue
+        j = i + 1
+        if not m.group(1).strip():
+            while j < len(lines) and (not lines[j].strip() or lines[j].strip().startswith('#')): j += 1
+        else: j = i
+        try: inv.setdefault(j + 1, []).append({'l': i + 1, 'src': m.group(3).strip(), 'c': compile(m.group(3).strip(), '<inv>', 'eval'), 'n': 0, 'ng': 0, 'at': []})
+        except SyntaxError as e: res['ok'] = False; res['error'] = {'kind': 'compile', 'msg': '不変条件の式が正しくありません：' + str(e.msg), 'line': i + 1}; return res
+    try:
+        tree = ast.parse(src, _FILE); code = compile(tree, _FILE, 'exec'); res['static'] = _static(tree)
+    except SyntaxError as e:
+        res['ok'] = False; res['error'] = {'kind': 'compile', 'msg': '文法の誤り：' + str(e.msg), 'line': e.lineno or 1, 'col': e.offset}; return res
+    out, err = _Out(max_out), _Out(100000)
+    g = {'__name__': '__main__', '__builtins__': __builtins__, 'is_sorted': lambda a, lo=0, hi=None: all(a[i] <= a[i + 1] for i in range(lo, (len(a) if hi is None else hi) - 1))}
+    mod = types.ModuleType('__main__'); mod.__dict__.update(g); g = mod.__dict__
+    old = sys.stdin, sys.stdout, sys.stderr, sys.modules.get('__main__')
+    sn = _Snap(cap, caph); steps = res['steps']; cnt = [0]; t0 = time.perf_counter()
+    def check(f, l):
+        for v in inv.get(l, ()):
+            v['n'] += 1
+            try: ok = bool(eval(v['c'], f.f_globals, dict(f.f_locals)))
+            except Exception as e: ok = False; v['err'] = type(e).__name__ + ': ' + str(e)
+            if not ok:
+                v['ng'] += 1
+                if len(v['at']) < 20: v['at'].append(len(steps) if mode == 'trace' else v['n'])
+    def snap(f, ev, l, rv=None):
+        fs = []; q = ({}, [])
+        z = f
+        while z:
+            if z.f_code.co_filename == _FILE: fs.append(z)
+            z = z.f_back
+        fs.reverse(); fr = []; glob = []
+        for z in fs:
+            top = z.f_code.co_name == '<module>'
+            vs = [[k, sn.val(v, q), type(v).__name__] for k, v in list(z.f_locals.items()) if not _hide(k, v) and not k.startswith('.')]
+            n = z.f_code.co_argcount
+            nm = {'<module>': 'main', '<lambda>': 'ラムダ', '<listcomp>': '内包表記', '<genexpr>': '内包表記'}.get(z.f_code.co_name, z.f_code.co_name)
+            fr.append({'fn': nm, 'fp': id(z), 'l': l if z is f else z.f_lineno, 'v': vs, 'ps': list(z.f_code.co_varnames[:n])})
+        hp = []; i = 0
+        while i < len(q[1]) and i < caph:
+            a = q[1][i]; i += 1; x = q[0][a]
+            hp.append({'a': a, 'ty': type(x).__name__, 'v': sn.obj(x, q)})
+        o = {'l': l, 'fr': fr, 'g': glob, 'hp': hp, 'on': out.n, 'N': cnt[0], 'rd': [], 'wr': []}
+        if ev: o['ev'] = ev
+        if ev == 'ret' and rv is not None: o['rv'] = repr(rv)[:60]
+        steps.append(o)
+        if len(steps) >= max_steps: res['truncated'] = True; raise _Stop('max')
+    def tr(f, ev, arg):
+        if f.f_code.co_filename != _FILE: return None
+        if ev == 'line':
+            cnt[0] += 1
+            if inv: check(f, f.f_lineno)
+            if mode == 'trace': snap(f, None, f.f_lineno)
+            elif not cnt[0] & 4095 and time.perf_counter() - t0 > time_limit: raise _Stop('time')
+        elif mode == 'trace' and f.f_code.co_name not in ('<module>',) and not f.f_code.co_name.startswith('<'):
+            if ev == 'call': snap(f, 'call', f.f_lineno)
+            elif ev == 'return': snap(f, 'ret', f.f_lineno, arg)
+        return tr
+    tm = None
+    if mode == 'mem':
+        try:
+            import tracemalloc as tm; tm.start()
+        except Exception: tm = None
+    try:
+        sys.stdin, sys.stdout, sys.stderr = io.StringIO(stdin), out, err; sys.modules['__main__'] = mod
+        if mode in ('trace', 'count') or (inv and mode == 'run'): sys.settrace(tr)
+        exec(code, g)
+    except _Stop as e:
+        if str(e) != 'max': res['ok'] = False; res['error'] = {'kind': 'limit', 'msg': '時間の上限を超えました（無限ループか，計算量が大きすぎます）' if str(e) == 'time' else str(e), 'line': 0}
+    except SystemExit as e: res['code'] = e.code if isinstance(e.code, int) else 0
+    except BaseException as e:
+        sys.settrace(None)
+        tb = [x for x in traceback.extract_tb(e.__traceback__) if x.filename == _FILE]
+        J = {'IndexError': '添字が範囲外です', 'KeyError': 'その鍵は辞書にありません', 'ZeroDivisionError': '0 で割りました', 'NameError': '名前が定義されていません', 'TypeError': '型が合いません', 'RecursionError': '再帰が深すぎます（上限 1000 段ほど。止まらない再帰かもしれません）', 'ValueError': '値が正しくありません', 'AttributeError': 'その属性はありません', 'EOFError': '入力が足りません（input() が読むものがありません）', 'AssertionError': 'assert の条件が成り立ちません', 'ModuleNotFoundError': 'そのモジュールは使えません（標準ライブラリだけが入っています）', 'UnboundLocalError': '値を入れる前の変数を使いました'}
+        n = type(e).__name__
+        res['ok'] = False; res['error'] = {'kind': 'runtime', 'msg': J.get(n, '実行時エラー') + '（' + n + (': ' + str(e) if str(e) else '') + '）', 'line': tb[-1].lineno if tb else 0}
+        res['where'] = [x.name for x in tb[-8:]]
+    finally:
+        sys.settrace(None); sys.stdin, sys.stdout, sys.stderr = old[:3]
+        if old[3] is not None: sys.modules['__main__'] = old[3]
+    if tm: res['heap'] = tm.get_traced_memory()[1]; tm.stop()
+    res['ms'] = (time.perf_counter() - t0) * 1000
+    res['out'], res['err'], res['ops'] = out.value(), err.value(), cnt[0]
+    res['inv'] = [{k: v for k, v in x.items() if k != 'c'} for l in inv.values() for x in l]
+    return res
+
+def _api(s):
+    a = json.loads(s); return json.dumps(_run(**a), ensure_ascii=False)
+`;

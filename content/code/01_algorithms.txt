@@ -1,0 +1,936 @@
+@@ C-001 | AL-02 | 0 | 二分探索：x 以上が始まる場所 | 整列ずみの配列で，x 以上の最初の位置を求める | O(log n) | search | 7 | 16,64,256,1024,4096,16384 | AL-02-001:ループ不変条件で正しさを証明する:証明した不変条件を，コードの中で確かめる
+## q
+小さい順に並んだ $n$ 個の整数 $a_0\le a_1\le\dots\le a_{n-1}$ がある。$q$ 個の問い合わせ $x$ それぞれについて，$a_i\ge x$ となる最小の $i$ を求めよ。そのような $i$ が無ければ $n$ とする。1つの問い合わせを $O(\log n)$ で答えること。
+## in
+1行目に $n\ q$。2行目に $a_0,\dots,a_{n-1}$。3行目に $q$ 個の $x$。
+## out
+答えを1行に1つずつ。
+## sample
+6 3
+1 3 3 5 8 9
+3 4 10
+## edge
+1 2
+5
+5 6
+---
+4 1
+2 2 2 2
+2
+## hints
+答えは $0$ から $n$ までの $n+1$ 通りあります（$n-1$ までではありません）。
+「$lo$ より左はすべて $x$ 未満，$hi$ から右はすべて $x$ 以上」を保ちます。
+最初は `lo = 0, hi = n`。真ん中を見て，どちらかを動かします。
+## exp
+$lo$ と $hi$ を「$lo$ より左は $x$ 未満，$hi$ から右は $x$ 以上」と決めておくと，どちらを動かすかで迷いません。$a_{mid}<x$ なら $lo=mid+1$，そうでなければ $hi=mid$。範囲 $hi-lo$ は毎回半分以下になるので，くり返しは $O(\log n)$ 回です。$lo=hi$ で終わったとき，その場所が答えです。
+## inv
+$0\le lo\le hi\le n$，すべての $k<lo$ で $a_k<x$，すべての $k\ge hi$ で $a_k\ge x$。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n, q;
+    cin >> n >> q;
+    vector<int> a(n);
+    for (int i = 0; i < n; i++) cin >> a[i];
+    while (q--) {
+        int x;
+        cin >> x;
+        int lo = 0, hi = n;
+        while (lo < hi) {
+            //@inv forall(k, 0, lo, a[k] < x)
+            //@inv forall(k, hi, n, a[k] >= x)
+            int mid = lo + (hi - lo) / 2;
+            if (a[mid] < x) lo = mid + 1;
+            else hi = mid;
+        }
+        cout << lo << "\n";
+    }
+    return 0;
+}
+## py
+n, q = map(int, input().split())
+a = list(map(int, input().split()))
+for x in map(int, input().split()):
+    lo, hi = 0, n
+    while lo < hi:
+        #@inv all(a[k] < x for k in range(lo)) and all(a[k] >= x for k in range(hi, n))
+        mid = (lo + hi) // 2
+        if a[mid] < x:
+            lo = mid + 1
+        else:
+            hi = mid
+    print(lo)
+@@ C-002 | AL-02 | 1 | 挿入ソートの交換回数 | 挿入ソートを書き，となりどうしを交換した回数を数える | O(n²) | ints | 6 | 8,16,32,64,128,256 | AL-02-002:交換の回数が転倒数に等しいことを示す:実際に回数を数えて確かめる
+## q
+$n$ 個の整数を挿入ソートで小さい順に並べ替える。各要素は「左どなりが自分より大きいあいだ，左どなりと入れ替える」ことで入る場所まで動かす。並べ替えた列と，入れ替えの合計の回数を出力せよ。
+## in
+1行目に $n$。2行目に $n$ 個の整数。
+## out
+1行目に並べ替えた列（空白区切り）。2行目に入れ替えの回数。
+## sample
+5
+3 1 4 1 2
+## edge
+1
+7
+---
+6
+6 5 4 3 2 1
+---
+4
+2 2 2 2
+## hints
+左側 $a_0,\dots,a_{i-1}$ がすでに並んでいる状態を，1つずつ伸ばします。
+等しいものどうしは入れ替えません。
+内側のくり返しの条件は `j > 0 && a[j-1] > a[j]`。
+## exp
+$i$ 番目の要素を入れる前，左側 $a_0..a_{i-1}$ は整列しています。1回の入れ替えは，順序が逆の組（転倒）をちょうど1つ減らします。だから合計の回数は，はじめの列の転倒数に一致します。逆順の列では $n(n-1)/2$ 回で，これが最悪です。
+## inv
+外側のくり返しの頭で，$a_0..a_{i-1}$ は整列している。
+## c
+#include <stdio.h>
+
+int main(void) {
+    int n, a[2000], cnt = 0;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) scanf("%d", &a[i]);
+    for (int i = 1; i < n; i++) {
+        //@inv sorted(a, 0, i)
+        for (int j = i; j > 0 && a[j - 1] > a[j]; j--) {
+            int t = a[j];
+            a[j] = a[j - 1];
+            a[j - 1] = t;
+            cnt++;
+        }
+    }
+    for (int i = 0; i < n; i++) printf("%d%c", a[i], i + 1 < n ? ' ' : '\n');
+    printf("%d\n", cnt);
+    return 0;
+}
+## py
+n = int(input())
+a = list(map(int, input().split()))
+cnt = 0
+for i in range(1, n):
+    #@inv is_sorted(a, 0, i)
+    j = i
+    while j > 0 and a[j - 1] > a[j]:
+        a[j - 1], a[j] = a[j], a[j - 1]
+        j -= 1
+        cnt += 1
+print(*a)
+print(cnt)
+@@ C-003 | AL-02 | 2 | 転倒数を速く数える | マージソートの併合のときに，順序が逆の組を数える | O(n log n) | ints | 7 | 16,32,64,128,256,512,1024 | AL-02-002:転倒数の意味と最大値を確かめる:交換回数をもっと速く求める
+## q
+$i<j$ かつ $a_i>a_j$ となる組 $(i,j)$ の個数（転倒数）を $O(n\log n)$ で求めよ。
+## in
+1行目に $n$。2行目に $n$ 個の整数。
+## out
+転倒数を1行に。
+## sample
+5
+3 1 4 1 2
+## edge
+1
+1
+---
+6
+6 5 4 3 2 1
+---
+5
+1 1 1 1 1
+## hints
+左半分の中の組，右半分の中の組，左右にまたがる組に分けます。
+左右が整列していれば，またがる組は併合しながらまとめて数えられます。
+併合で右の要素を先に取り出すとき，左に残っている要素はすべてそれより大きい。
+## exp
+併合の途中で右の $a_j$ を取り出すのは，左の残り $a_i,\dots,a_{m-1}$ がすべて $a_j$ より大きいときです。だからその個数 $m-i$ を一度に足せます。等しいときは左を先に取り出します（等しい組は転倒ではないため）。手間は $T(n)=2T(n/2)+\Theta(n)=\Theta(n\log n)$。答えは $n(n-1)/2$ まで大きくなるので 64 ビット整数を使います。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<int> a, b;
+
+long long msort(int l, int r) {   // [l, r)
+    if (r - l <= 1) return 0;
+    int m = (l + r) / 2;
+    long long c = msort(l, m) + msort(m, r);
+    int i = l, j = m;
+    for (int k = l; k < r; k++) {
+        if (j == r || (i < m && a[i] <= a[j])) b[k] = a[i++];
+        else {
+            b[k] = a[j++];
+            c += m - i;
+        }
+    }
+    for (int k = l; k < r; k++) a[k] = b[k];
+    return c;
+}
+
+int main() {
+    int n;
+    cin >> n;
+    a.resize(n);
+    b.resize(n);
+    for (int i = 0; i < n; i++) cin >> a[i];
+    cout << msort(0, n) << "\n";
+    return 0;
+}
+## py
+def msort(a):
+    if len(a) <= 1:
+        return a, 0
+    m = len(a) // 2
+    l, x = msort(a[:m])
+    r, y = msort(a[m:])
+    c = x + y
+    b = []
+    i = j = 0
+    while i < len(l) or j < len(r):
+        if j == len(r) or (i < len(l) and l[i] <= r[j]):
+            b.append(l[i])
+            i += 1
+        else:
+            b.append(r[j])
+            j += 1
+            c += len(l) - i
+    return b, c
+
+n = int(input())
+a = list(map(int, input().split()))
+print(msort(a)[1])
+@@ C-004 | AL-02 | 2 | 小さい方から k 番目 | 分割を使い，並べ替えずに k 番目の値を求める | 平均 O(n) | kth | 8 | 32,64,128,256,512,1024,2048 | AL-02-003:クイックソートの平均の手間を求める:分割の動きを図で見る
+## q
+$n$ 個の整数の，小さい方から $k$ 番目の値を求めよ（$1\le k\le n$）。全体を並べ替えずに，クイックソートの「分割」を使って平均 $O(n)$ で求めること。
+## in
+1行目に $n\ k$。2行目に $n$ 個の整数。
+## out
+$k$ 番目に小さい値。
+## sample
+6 3
+7 2 9 4 4 1
+## edge
+1 1
+5
+---
+5 5
+3 3 3 3 3
+---
+7 1
+7 6 5 4 3 2 1
+## hints
+基準の値（ピボット）を1つ選び，それより小さいもの・大きいものに分けます。
+分けた後のピボットの位置が $k-1$ なら答え，違えば片側だけを続けます。
+「小さい・等しい・大きい」の3つに分けると，同じ値が多くても速いままです。
+## exp
+分割を1回すると，ピボットの最終的な場所が決まります。答えがある側だけを続けるので，平均の手間は $n+n/2+n/4+\dots=O(n)$ 程度です。最悪はピボットが端に寄り続けるときの $O(n^2)$ です。ここでは真ん中の要素をピボットにしています。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n, k;
+    cin >> n >> k;
+    vector<int> a(n);
+    for (int i = 0; i < n; i++) cin >> a[i];
+    int l = 0, r = n;
+    k--;
+    while (true) {
+        int p = a[l + (r - l) / 2];
+        int lt = l, i = l, gt = r;      // [l,lt) < p, [lt,i) = p, [gt,r) > p
+        while (i < gt) {
+            if (a[i] < p) swap(a[i++], a[lt++]);
+            else if (a[i] > p) swap(a[i], a[--gt]);
+            else i++;
+        }
+        if (k < lt) r = lt;
+        else if (k >= gt) l = gt;
+        else {
+            cout << p << "\n";
+            return 0;
+        }
+    }
+}
+## py
+n, k = map(int, input().split())
+a = list(map(int, input().split()))
+k -= 1
+while True:
+    p = a[len(a) // 2]
+    small = [x for x in a if x < p]
+    same = [x for x in a if x == p]
+    if k < len(small):
+        a = small
+    elif k < len(small) + len(same):
+        print(p)
+        break
+    else:
+        k -= len(small) + len(same)
+        a = [x for x in a if x > p]
+@@ C-005 | AL-02 | 2 | 最大の合計を最小にする分け方 | 答えの大きさで二分探索する | O(n log S) | group | 7 | 16,32,64,128,256,512 | AL-02-001:単調な条件の境目を探す二分探索の正しさ:配列でなく「答え」の上で二分探索する
+## q
+$n$ 個の正の整数の列を，順番を変えずに $k$ 個以下の連続した区間に分ける。区間の合計のうち最大のものを，できるだけ小さくしたい。その最小の値を求めよ。
+## in
+1行目に $n\ k$。2行目に $n$ 個の正の整数。
+## out
+最大の合計の最小値。
+## sample
+5 2
+7 2 5 10 8
+## edge
+1 1
+9
+---
+4 4
+1 2 3 4
+---
+4 1
+1 2 3 4
+## hints
+「最大の合計を $X$ 以下にできるか」は，$X$ が大きいほどできやすい（単調）。
+$X$ を決めれば，左から詰められるだけ詰める貪欲で必要な区間の数が分かります。
+$X$ の範囲は，最大の要素から全体の合計まで。
+## exp
+条件「$X$ 以下に分けられる」は単調なので，境目を二分探索で探せます。判定は，左から順に入るだけ詰めるのが最適です（区切りを早くしても得はない）。判定 $O(n)$ を $O(\log S)$ 回（$S$ は合計）行います。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n, k;
+    cin >> n >> k;
+    vector<int> a(n);
+    long long lo = 0, hi = 0;
+    for (int i = 0; i < n; i++) {
+        cin >> a[i];
+        lo = max(lo, (long long)a[i]);
+        hi += a[i];
+    }
+    while (lo < hi) {
+        long long mid = (lo + hi) / 2, sum = 0;
+        int parts = 1;
+        for (int i = 0; i < n; i++) {
+            if (sum + a[i] > mid) {
+                parts++;
+                sum = 0;
+            }
+            sum += a[i];
+        }
+        if (parts <= k) hi = mid;
+        else lo = mid + 1;
+    }
+    cout << lo << "\n";
+    return 0;
+}
+## py
+n, k = map(int, input().split())
+a = list(map(int, input().split()))
+lo, hi = max(a), sum(a)
+while lo < hi:
+    mid = (lo + hi) // 2
+    parts, s = 1, 0
+    for x in a:
+        if s + x > mid:
+            parts += 1
+            s = 0
+        s += x
+    if parts <= k:
+        hi = mid
+    else:
+        lo = mid + 1
+print(lo)
+@@ C-006 | PR-02 | 1 | べき乗の余り | くり返し二乗法で a の b 乗を m で割った余りを求める | O(log b) | pow | 9 | 4,16,64,256,1024,4096 | PR-02-002:不変条件 r·xᵉ ≡ aᵇ で正しさを示す:不変条件をコードで確かめる;CR-01-002:RSA が元に戻る理由（フェルマーの小定理）:RSA の計算の中心になる関数を書く
+## q
+$a^b$ を $m$ で割った余りを求めよ。$1\le a<10^9$，$0\le b\le 10^{18}$，$1\le m\le 10^9$。
+## in
+1行に $a\ b\ m$。
+## out
+余りを1行に。
+## sample
+3 13 100
+## edge
+5 0 7
+---
+2 1000000000000000000 1000000007
+---
+7 5 1
+## hints
+$b$ を2進数で見て，1 のビットに当たる $a^{2^i}$ だけを掛けます。
+$x$ を $x^2$ に，$e$ を $e/2$ に変えていきます。
+途中の積は最大 $10^{18}$ ほど。64ビット整数が要ります。
+## exp
+いつも $r\cdot x^e\equiv a^b \pmod m$ を保ちます。$e$ が奇数なら $r$ に $x$ を掛けて $e$ を1減らし，偶数なら $x$ を2乗して $e$ を半分にします。$e=0$ になったとき $r$ が答えです。くり返しは $b$ のビット数と同じ $O(\log b)$ 回です。$m=1$ のとき答えが 0 になるよう，最初の $r$ も $m$ で割っておきます。
+## inv
+$r\cdot x^e\equiv a^b\pmod m$
+## c
+#include <stdio.h>
+
+int main(void) {
+    long long a, b, m;
+    scanf("%lld %lld %lld", &a, &b, &m);
+    long long r = 1 % m, x = a % m, e = b;
+    while (e > 0) {
+        if (e & 1) r = r * x % m;
+        x = x * x % m;
+        e >>= 1;
+    }
+    printf("%lld\n", r);
+    return 0;
+}
+## py
+a, b, m = map(int, input().split())
+r, x, e = 1 % m, a % m, b
+while e > 0:
+    #@inv r * pow(x, e, m) % m == pow(a, b, m)
+    if e & 1:
+        r = r * x % m
+    x = x * x % m
+    e >>= 1
+print(r)
+@@ C-007 | PR-02 | 1 | 拡張ユークリッドの互除法 | 最大公約数 g と，ax + by = g となる x, y を求める | O(log min(a, b)) | gcd | 12 | 5,10,20,40,80 | PR-02-001:互除法の正しさと回数の上限を示す:回数が少ないことを計測で見る
+## q
+正の整数 $a,b$ について $g=\gcd(a,b)$ と，$ax+by=g$ をみたす整数 $x,y$ を1組求めよ。$x$ は $0\le x<b/g$ の範囲で答えること（$x$ を決めると $y$ は1つに決まる）。$1\le a,b\le 10^{17}$。
+## in
+1行に $a\ b$。
+## out
+1行に $g\ x\ y$。
+## sample
+30 12
+## edge
+1 1
+---
+7 7
+---
+12 5
+---
+100 100000000000000000
+## hints
+$\gcd(a,b)=\gcd(b,a\bmod b)$。
+$bx'+(a\bmod b)y'=g$ が分かれば，$a\bmod b=a-\lfloor a/b\rfloor b$ を代入して $x,y$ を作れます。
+$x=y',\ y=x'-\lfloor a/b\rfloor y'$。最後に $x$ を $b/g$ で割った余りにそろえます。
+## exp
+再帰の戻りで係数を組み立てます。$x$ に $b/g$ を足し，$y$ から $a/g$ を引いても式は成り立つので，$x$ を範囲に入れられます。$y=(g-ax)/b$ を直接計算すると $ax$ が64ビットを超えることがあるので，ずらした回数 $k$ を使って $y$ も同じだけ動かします。余りは2回で半分以下になるので，再帰は $O(\log\min(a,b))$ 段です。
+## cpp
+#include <iostream>
+using namespace std;
+typedef long long ll;
+
+ll ext(ll a, ll b, ll &x, ll &y) {
+    if (b == 0) {
+        x = 1;
+        y = 0;
+        return a;
+    }
+    ll p, q;
+    ll g = ext(b, a % b, p, q);
+    x = q;
+    y = p - a / b * q;
+    return g;
+}
+
+int main() {
+    ll a, b, x, y;
+    cin >> a >> b;
+    ll g = ext(a, b, x, y);
+    ll m = b / g;
+    ll k = x / m;
+    if (x % m < 0) k--;
+    x -= k * m;
+    y += k * (a / g);
+    cout << g << " " << x << " " << y << "\n";
+    return 0;
+}
+## py
+def ext(a, b):
+    if b == 0:
+        return a, 1, 0
+    g, p, q = ext(b, a % b)
+    return g, q, p - a // b * q
+
+a, b = map(int, input().split())
+g, x, y = ext(a, b)
+x %= b // g
+y = (g - a * x) // b
+print(g, x, y)
+@@ C-008 | PR-02 | 0 | ハノイの塔 | 再帰で，円盤を移す手順を出力する | O(2ⁿ) | one | 4 | 2,4,6,8,10,12 | PR-02-003:2ⁿ−1 手が最小であることを示す:手順を実際に作って数を確かめる
+## q
+3本の棒 A・B・C があり，A に $n$ 枚の円盤が大きい順に下から積まれている。小さい円盤の上に大きい円盤を置かずに，1枚ずつ動かしてすべてを C に移す最短の手順を出力せよ。$1\le n\le 12$。
+## in
+1行に $n$。
+## out
+1行目に手数。続けて1手ずつ「円盤の番号 元の棒 先の棒」（番号は小さい方から 1）。
+## sample
+2
+## edge
+1
+---
+3
+## hints
+いちばん大きい円盤を A から C へ動かす瞬間，ほかの円盤はどこにあるでしょう。
+$n-1$ 枚を B へ → $n$ 番を C へ → $n-1$ 枚を C へ。
+関数 `hanoi(n, from, to, via)` を作ります。
+## exp
+いちばん大きい円盤を動かすには，残り $n-1$ 枚がすべて「もう1本の棒」に載っていなければなりません。だから手数は $T(n)=2T(n-1)+1$，$T(n)=2^n-1$ で，これより短くはできません。「呼び出し」の画面で，再帰の木の形を見てください。
+## c
+#include <stdio.h>
+
+void hanoi(int n, char from, char to, char via) {
+    if (n == 0) return;
+    hanoi(n - 1, from, via, to);
+    printf("%d %c %c\n", n, from, to);
+    hanoi(n - 1, via, to, from);
+}
+
+int main(void) {
+    int n;
+    scanf("%d", &n);
+    printf("%d\n", (1 << n) - 1);
+    hanoi(n, 'A', 'C', 'B');
+    return 0;
+}
+## py
+def hanoi(n, a, c, b):
+    if n == 0:
+        return
+    hanoi(n - 1, a, b, c)
+    print(n, a, c)
+    hanoi(n - 1, b, c, a)
+
+n = int(input())
+print(2 ** n - 1)
+hanoi(n, 'A', 'C', 'B')
+@@ C-009 | AL-04 | 1 | 重ならない予定の最大数 | 終わりの早い順に選ぶ貪欲法 | O(n log n) | intervals | 6 | 16,32,64,128,256,512,1024 | AL-04-001:終わりの早い順が最適であることを交換論法で示す:貪欲法が本当に最適かをランダム比較で試す
+## q
+$n$ 個の予定があり，$i$ 番目は時刻 $s_i$ に始まり $t_i$ に終わる。重ならないように選べる予定の最大の個数を求めよ。ある予定の終わりと別の予定の始まりが同じ時刻なら，両方選べる。
+## in
+1行目に $n$。続く $n$ 行に $s_i\ t_i$（$s_i<t_i$）。
+## out
+最大の個数。
+## sample
+5
+1 4
+3 5
+0 6
+5 7
+4 8
+## edge
+1
+0 1
+---
+3
+1 10
+2 3
+3 4
+---
+4
+0 2
+0 2
+2 4
+1 3
+## hints
+「早く始まる順」「短い順」では最適にならない例があります。作ってみましょう。
+残りの時間をいちばん長く残すには，どれを選べばよいか。
+終わりの時刻で並べ替え，前に選んだものと重ならなければ選ぶ。
+## exp
+最適な選び方の1つ目を，いちばん早く終わる予定に取り替えても，重なりは生まれず個数も減りません（交換論法）。だからいちばん早く終わるものを選び，残りに同じことをくり返してよい。手間は並べ替えの $O(n\log n)$。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<pair<int, int>> v(n);          // (終わり, 始まり)
+    for (int i = 0; i < n; i++) cin >> v[i].second >> v[i].first;
+    sort(v.begin(), v.end());
+    int last = -1, cnt = 0;
+    for (int i = 0; i < n; i++) {
+        if (v[i].second >= last) {
+            last = v[i].first;
+            cnt++;
+        }
+    }
+    cout << cnt << "\n";
+    return 0;
+}
+## py
+n = int(input())
+v = sorted((tuple(map(int, input().split())) for _ in range(n)), key=lambda p: p[1])
+last, cnt = -1, 0
+for s, t in v:
+    if s >= last:
+        last = t
+        cnt += 1
+print(cnt)
+@@ C-010 | AL-03 | 1 | 0-1 ナップサック | 表を埋めて，重さの上限の中で価値を最大にする | O(nW) | knap | 5 | 8,16,32,64,128 | AL-03-001:表を手で埋める:表がどの順に埋まるかを見る;TC-04-003:O(nW) が多項式時間とは言えない理由:入力の長さと W の関係を考える
+## q
+$n$ 個の品物があり，$i$ 番目は重さ $w_i$，価値 $v_i$ である。それぞれ高々1個ずつ選び，重さの合計を $W$ 以下にするとき，価値の合計の最大値を求めよ。
+## in
+1行目に $n\ W$。続く $n$ 行に $w_i\ v_i$。
+## out
+価値の合計の最大値。
+## sample
+3 5
+3 4
+2 3
+4 5
+## edge
+1 5
+6 10
+---
+1 6
+6 10
+---
+4 10
+5 10
+4 40
+6 30
+3 50
+## hints
+「最初の $i$ 個の品物だけ・重さ $w$ 以下」の最大値を $d[i][w]$ とします。
+$i$ 番目を「使わない」か「使う」かの2通り。
+$d[i][w]=\max(d[i-1][w],\ d[i-1][w-w_i]+v_i)$。
+## exp
+$d[i][w]$ は1つ上の行だけから決まります。表の大きさは $(n+1)(W+1)$ なので手間は $O(nW)$。「構造」の画面で，書き込まれたマスと，そのとき読まれたマス（上の行の2か所）を見てください。1次元の配列に縮めるときは，$w$ を大きい方から回します。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n, W;
+    cin >> n >> W;
+    vector<vector<int>> d(n + 1, vector<int>(W + 1, 0));
+    for (int i = 1; i <= n; i++) {
+        int wt, val;
+        cin >> wt >> val;
+        for (int w = 0; w <= W; w++) {
+            d[i][w] = d[i - 1][w];
+            if (w >= wt) d[i][w] = max(d[i][w], d[i - 1][w - wt] + val);
+        }
+    }
+    cout << d[n][W] << "\n";
+    return 0;
+}
+## py
+n, W = map(int, input().split())
+d = [[0] * (W + 1) for _ in range(n + 1)]
+for i in range(1, n + 1):
+    wt, val = map(int, input().split())
+    for w in range(W + 1):
+        d[i][w] = d[i - 1][w]
+        if w >= wt:
+            d[i][w] = max(d[i][w], d[i - 1][w - wt] + val)
+print(d[n][W])
+@@ C-011 | AL-03 | 1 | 最長共通部分列 | 2つの文字列の LCS を1つ復元する | O(nm) | str2 | 6 | 8,16,32,64,128,256 | AL-03-003:最適な部分構造を確かめる:表を逆にたどって答えを復元する
+## q
+2つの文字列 $S,T$ の最長共通部分列の長さと，その1つを求めよ。復元は表の右下から始め，「文字が同じなら斜めに戻る。違うなら，上の値が左の値以上なら上へ，そうでなければ左へ」の規則でたどること。
+## in
+1行目に $S$，2行目に $T$。
+## out
+1行目に長さ。2行目に部分列（長さ0なら空行）。
+## sample
+abcbdab
+bdcaba
+## edge
+a
+b
+---
+abc
+abc
+## hints
+$L[i][j]$ を「$S$ の先頭 $i$ 文字と $T$ の先頭 $j$ 文字の LCS の長さ」とします。
+末尾の文字が同じとき・違うときに分けます。
+復元は表をもう一度見ながら後ろから。
+## exp
+$s_i=t_j$ なら $L[i][j]=L[i-1][j-1]+1$，違えば $\max(L[i-1][j],L[i][j-1])$。表を埋めるのに $O(nm)$，復元は $O(n+m)$。どの手で最大値になったかを，後から表の値だけで判定できるのが要点です。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    string s, t;
+    cin >> s >> t;
+    int n = s.size(), m = t.size();
+    vector<vector<int>> L(n + 1, vector<int>(m + 1, 0));
+    for (int i = 1; i <= n; i++)
+        for (int j = 1; j <= m; j++)
+            if (s[i - 1] == t[j - 1]) L[i][j] = L[i - 1][j - 1] + 1;
+            else L[i][j] = max(L[i - 1][j], L[i][j - 1]);
+    string r;
+    int i = n, j = m;
+    while (i > 0 && j > 0) {
+        if (s[i - 1] == t[j - 1]) {
+            r += s[i - 1];
+            i--;
+            j--;
+        } else if (L[i - 1][j] >= L[i][j - 1]) i--;
+        else j--;
+    }
+    reverse(r.begin(), r.end());
+    cout << L[n][m] << "\n" << r << "\n";
+    return 0;
+}
+## py
+s, t = input(), input()
+n, m = len(s), len(t)
+L = [[0] * (m + 1) for _ in range(n + 1)]
+for i in range(1, n + 1):
+    for j in range(1, m + 1):
+        if s[i - 1] == t[j - 1]:
+            L[i][j] = L[i - 1][j - 1] + 1
+        else:
+            L[i][j] = max(L[i - 1][j], L[i][j - 1])
+r = []
+i, j = n, m
+while i > 0 and j > 0:
+    if s[i - 1] == t[j - 1]:
+        r.append(s[i - 1])
+        i -= 1
+        j -= 1
+    elif L[i - 1][j] >= L[i][j - 1]:
+        i -= 1
+    else:
+        j -= 1
+print(L[n][m])
+print(''.join(reversed(r)))
+@@ C-012 | AL-03 | 2 | 最長増加部分列 | 長さごとの最小の末尾を二分探索で更新する | O(n log n) | perm | 7 | 16,32,64,128,256,512,1024 | AL-03-002:配列 tail が常に増加列になることを示す:tail の変化を1歩ずつ見る
+## q
+数列の中から順番を保って選び，真に増加する列を作る。その最大の長さを $O(n\log n)$ で求めよ。
+## in
+1行目に $n$。2行目に $n$ 個の整数。
+## out
+最大の長さ。
+## sample
+8
+3 1 4 1 5 9 2 6
+## edge
+1
+5
+---
+5
+5 4 3 2 1
+---
+5
+2 2 2 2 2
+## hints
+$O(n^2)$ の解「$a_i$ で終わる最長の長さ」をまず考えます。
+同じ長さなら，末尾の値は小さいほど後に伸ばしやすい。
+`tail[k]` ＝ 長さ $k+1$ の増加列の末尾の最小値。これは必ず増加列になります。
+## exp
+$x$ が来たら，`tail` の中で $x$ 以上の最初の場所を $x$ に置き換えます（無ければ末尾に足す）。`tail` はいつも真に増加しているので二分探索が使えます。注意：`tail` の中身そのものは，実際の部分列とは限りません。
+## inv
+`tail` は真に増加し，`tail[k]` は長さ $k+1$ の増加部分列の末尾の最小値である。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<int> tail;
+    for (int i = 0; i < n; i++) {
+        int x;
+        cin >> x;
+        int lo = 0, hi = tail.size();
+        while (lo < hi) {
+            int mid = (lo + hi) / 2;
+            if (tail[mid] < x) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo == (int)tail.size()) tail.push_back(x);
+        else tail[lo] = x;
+    }
+    cout << tail.size() << "\n";
+    return 0;
+}
+## py
+from bisect import bisect_left
+n = int(input())
+tail = []
+for x in map(int, input().split()):
+    k = bisect_left(tail, x)
+    if k == len(tail):
+        tail.append(x)
+    else:
+        tail[k] = x
+print(len(tail))
+@@ C-013 | AL-03 | 2 | 編集距離 | 挿入・削除・置き換えの最小の回数 | O(nm) | str2 | 6 | 8,16,32,64,128 | AL-03-003:部分構造が最適になる理由:3つの操作と表の3方向を対応させる
+## q
+文字列 $S$ を $T$ に変えたい。1回の操作で「1文字の挿入」「1文字の削除」「1文字の置き換え」のどれかができる。必要な最小の回数を求めよ。
+## in
+1行目に $S$，2行目に $T$。
+## out
+最小の回数。
+## sample
+kitten
+sitting
+## edge
+a
+a
+---
+abc
+c
+## hints
+末尾の文字をどう処理するかで場合分けします。
+$d[i][j]$：$S$ の先頭 $i$ 文字を $T$ の先頭 $j$ 文字にする最小の回数。
+$d[i][0]=i$，$d[0][j]=j$ を忘れずに。
+## exp
+$d[i][j]=\min(d[i-1][j]+1,\ d[i][j-1]+1,\ d[i-1][j-1]+[s_i\ne t_j])$。順に，$s_i$ の削除，$t_j$ の挿入，置き換え（同じなら 0 回）に当たります。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    string s, t;
+    cin >> s >> t;
+    int n = s.size(), m = t.size();
+    vector<vector<int>> d(n + 1, vector<int>(m + 1));
+    for (int i = 0; i <= n; i++) d[i][0] = i;
+    for (int j = 0; j <= m; j++) d[0][j] = j;
+    for (int i = 1; i <= n; i++)
+        for (int j = 1; j <= m; j++) {
+            int c = d[i - 1][j - 1] + (s[i - 1] != t[j - 1]);
+            d[i][j] = min(c, min(d[i - 1][j], d[i][j - 1]) + 1);
+        }
+    cout << d[n][m] << "\n";
+    return 0;
+}
+## py
+s, t = input(), input()
+n, m = len(s), len(t)
+d = [[0] * (m + 1) for _ in range(n + 1)]
+for i in range(n + 1):
+    d[i][0] = i
+for j in range(m + 1):
+    d[0][j] = j
+for i in range(1, n + 1):
+    for j in range(1, m + 1):
+        d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (s[i - 1] != t[j - 1]))
+print(d[n][m])
+@@ C-014 | AL-03 | 3 | 連鎖行列積 | 区間 DP で，掛ける順番を決める | O(n³) | dims | 5 | 4,8,16,32,64 | AL-03-003:区間に分けた最適解の構造:区間の短い順に表を埋める
+## q
+行列 $A_1,\dots,A_n$ があり，$A_i$ は $p_{i-1}\times p_i$ 行列である。$p\times q$ 行列と $q\times r$ 行列の積に $pqr$ 回の掛け算が要るとき，積 $A_1A_2\cdots A_n$ を求める掛け算の回数の最小値を求めよ。
+## in
+1行目に $n$。2行目に $p_0,p_1,\dots,p_n$。
+## out
+最小の回数。
+## sample
+3
+10 30 5 60
+## edge
+1
+5 7
+---
+4
+5 10 3 12 5
+## hints
+最後に行う積が，どこで左右に分かれるかで場合分けします。
+$m[i][j]$：$A_i\cdots A_j$ の最小の回数。
+$m[i][j]=\min_k m[i][k]+m[k+1][j]+p_{i-1}p_kp_j$。区間の短い順に求めます。
+## exp
+最後の積の位置 $k$ を決めると，左右の部分はそれぞれ独立に最適であればよい（最適部分構造）。区間は $O(n^2)$ 個，それぞれ $O(n)$ 通りの $k$ を試すので $O(n^3)$。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<long long> p(n + 1);
+    for (int i = 0; i <= n; i++) cin >> p[i];
+    vector<vector<long long>> m(n + 1, vector<long long>(n + 1, 0));
+    for (int len = 2; len <= n; len++) {
+        for (int i = 1; i + len - 1 <= n; i++) {
+            int j = i + len - 1;
+            m[i][j] = -1;
+            for (int k = i; k < j; k++) {
+                long long c = m[i][k] + m[k + 1][j] + p[i - 1] * p[k] * p[j];
+                if (m[i][j] < 0 || c < m[i][j]) m[i][j] = c;
+            }
+        }
+    }
+    cout << m[1][n] << "\n";
+    return 0;
+}
+## py
+n = int(input())
+p = list(map(int, input().split()))
+m = [[0] * (n + 1) for _ in range(n + 1)]
+for length in range(2, n + 1):
+    for i in range(1, n - length + 2):
+        j = i + length - 1
+        m[i][j] = min(m[i][k] + m[k + 1][j] + p[i - 1] * p[k] * p[j] for k in range(i, j))
+print(m[1][n])
+@@ C-015 | PR-02 | 0 | 最大の連続部分和 | 1回の走査で求める（カダネの方法） | O(n) | signed | 6 | 16,64,256,1024,4096 | PR-02-004:不変条件で1回の走査が正しいことを示す:不変条件をコードで確かめる
+## q
+整数の列から連続する1個以上の要素を選び，その和を最大にしたい。最大の和を $O(n)$ で求めよ。
+## in
+1行目に $n$。2行目に $n$ 個の整数（負の数を含む）。
+## out
+最大の和。
+## sample
+8
+-2 1 -3 4 -1 2 1 -5
+## edge
+1
+-7
+---
+3
+-3 -1 -2
+---
+4
+1 2 3 4
+## hints
+「$a_i$ で終わる連続部分の最大の和」を考えます。
+前の部分をつなぐか，$a_i$ だけで始め直すか。
+すべて負のときに 0 と答えないよう注意。
+## exp
+$e_i=\max(e_{i-1}+a_i,\ a_i)$ が「$a_i$ で終わる最大の和」。答えは $\max_i e_i$ です。全体の最大値はどこかの $i$ で終わるので，これで漏れがありません。
+## inv
+`cur` は今の位置で終わる連続部分の最大の和，`best` はこれまでのすべての連続部分の最大の和。
+## c
+#include <stdio.h>
+
+int main(void) {
+    int n, x;
+    scanf("%d", &n);
+    long long cur = 0, best = 0;
+    for (int i = 0; i < n; i++) {
+        scanf("%d", &x);
+        if (i == 0 || cur < 0) cur = x;
+        else cur += x;
+        if (i == 0 || cur > best) best = cur;
+        //@inv best >= cur
+    }
+    printf("%lld\n", best);
+    return 0;
+}
+## py
+n = int(input())
+a = list(map(int, input().split()))
+cur = best = a[0]
+for x in a[1:]:
+    cur = max(cur + x, x)
+    best = max(best, cur)
+print(best)
