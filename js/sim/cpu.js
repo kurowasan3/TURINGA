@@ -29,10 +29,11 @@ export function stepCPU(P, s) {
 }
 export function runCPU(P, max = 20000) { const s = newCPU(P); while (!s.halt && s.n < max) stepCPU(P, s); return s; }
 // 5段パイプライン（IF ID EX MEM WB）。分岐は EX で決まり，分岐しないと予測して先を取り込む
+// 捨てるのは，分岐が EX にいるとき IF と ID にいる2命令（分岐自身が待った分は stall に数える）。いつも サイクル数＝命令数＋4＋stall＋flush
 export function pipeline(log, { forward = true } = {}) {
   const rows = []; let pI = null;
   log.forEach((t, k) => {
-    const i = t.i, use = [i.rs1, i.rs2].filter(r => r); const prev = rows[k - 1]; let IF = prev ? prev.ID : 1, why = '', flush = 0; if (prev && pI.taken) { const nif = prev.EX + 1; flush = nif - IF; IF = nif; }
+    const i = t.i, use = [i.rs1, i.rs2].filter(r => r); const prev = rows[k - 1]; let IF = prev ? prev.ID : 1, why = '', flush = 0; if (prev && pI.taken) { flush = 2; IF = prev.EX + 1; }
     const ID = Math.max(IF + 1, prev ? prev.EX : 0); let EX = ID + 1;
     for (let j = k - 1; j >= 0 && j >= k - 4; j--) { const q = log[j].i; if (!q.rd || !use.includes(q.rd)) continue; if (rows.slice(j + 1, k).some((_, z) => log[j + 1 + z].i.rd === q.rd)) continue; const need = forward ? rows[j].EX + (q.k === 'LW' ? 2 : 1) : rows[j].EX + 3; if (need > EX) { EX = need; why = `${regName(q.rd)} を待つ（${q.k === 'LW' ? 'ロードの結果' : '前の命令の結果'}）`; } else if (forward && EX - rows[j].EX <= 2 && !why) why = `${regName(q.rd)} をフォワーディング`; }
     rows.push({ t, IF, ID, EX, MEM: EX + 1, WB: EX + 2, stall: EX - ID - 1, flush, why }); pI = t;
