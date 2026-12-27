@@ -9,7 +9,7 @@ iPhone・iPad・PC のブラウザで動き，ホーム画面に追加すると�
 
 ## 収録
 
-14科目・39分野．記述・証明の問題 **97問**（うち証明を含むもの41問），コードの問題 **43問**（自動テスト460件），アルゴリズムの図解 **28本**，シミュレーター **12種**，証明とコードの結びつき **52本**．
+14科目・39分野．記述・証明の問題 **97問**（うち証明を含むもの41問），コードの問題 **45問**（自動テスト490件），アルゴリズムの図解 **28本**，シミュレーター **13種**，証明とコードの結びつき **52本**．
 
 | 科目 | 記述・証明 | コード |
 |---|---|---|
@@ -114,7 +114,7 @@ js/code/engine.js・worker.js     3つの実行系の窓口（Web Worker の中�
 js/code/tracemodel.js・traceview.js   トレースから図を作る・再生する
 js/code/complexity.js            計算量の当てはめ・静的な目安・マスター定理
 js/code/pages.js                 コード・図解の画面
-js/sim/                          論理回路・CPU・OS・オートマトン
+js/sim/                          論理回路・CPU・OS・データベース・オートマトン
 content/code/                    コードの問題・図解・結びつき → tools/build_code.mjs → data/code.json
 vendor/pyodide・vendor/clang     Python と Clang（tools/vendor_toolchains.mjs で取り直せる．ライセンスは vendor/TOOLCHAINS.txt）
 ```
