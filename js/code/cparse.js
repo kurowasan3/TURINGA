@@ -426,7 +426,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     const dest = f.vars.filter(v => v.t.k !== 'ref' && hasDtor(v.t) && f.params.some(x => x.n === v.n)).map(v => `dsT(${tid(v.t)},fp+${v.off});`).join('');
     const fall = f.ret.k === 'void' || f.ctorLike ? '' : f.n === 'main' ? 'return 0;' : `nort(${JSON.stringify(f.n)},${endL});`;
     const tmps = Array.from({ length: f.tmp }, (_, i) => '$' + (i + 1));
-    const trc = trace ? `TR.call(${f.id},${l0});` : '';
+    const trc = trace ? `${f.lam && f.caps.size ? 'TR.cap(env);' : ''}TR.call(${f.id},${l0});` : '';
     outJS.push(`function ${f.js}(${(f.lam ? ['env'] : []).concat(ps).join(',')}){const fp=enter(${f.id},${Math.ceil(f.frame / 16) * 16 + 16},${f.l});${tmps.length ? `let ${tmps.join(',')};` : ''}try{${[...ent, ...inits].filter(Boolean).map(x => x + ';').join('')}${trc}${body}${fall}}finally{${dest}${trace ? `TR.ret(${f.id});` : ''}leave(fp);}}`);
     f.defined = true;
     scope = os; fn = of; loopDepth = old; curStruct = ocs;
@@ -1073,7 +1073,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     } else p++;
     let c = 'true', ck = 0; if (!is(';')) [c, ck] = withN(() => truth(expr(), l)); need(';');
     let u = null, uk = 0; if (!is(')')) [u, uk] = withN(() => expr().js); const h = srcOf(a0, p); need(')');
-    const r = loop('for', l, h, () => `for(;${Sc(l, c, ck)};${u ? `(N+=${uk},${u})` : ''}){tick();${body()}}`);
+    const r = loop('for', l, h, () => `for(;${Sc(l, c, ck)};${u ? `(${trace ? 'TR.hd(),' : ''}N+=${uk},${u})` : ''}){tick();${body()}}`);
     const vs = [...my.vars.values()].filter(v => v.k === 'var'); scope = my.up;
     const s = `{${init}${r}}`; return trace && vs.length ? `try${s}finally{${vs.map(v => `kil(fp+${v.off},${size(v.t)});`).join('')}}` : s;
   }
@@ -1162,7 +1162,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
   const reach = (a, b, seen = new Set()) => { for (const x of calls.get(a) || []) { if (x === b) return true; if (!seen.has(x)) { seen.add(x); if (reach(x, b, seen)) return true; } } return false; };
   const recs = funcs.filter(f => reach(f.id, f.id)).map(f => ({ n: f.n, l: f.l, calls: (f.calls || []).filter(x => x === f.id).length }));
   const dflt = {}; for (let i = 0; i < tids.length; i++) { const t = tids[i]; if (t.k === 'struct') (t.fields || []).forEach(f => tid(f.t)); if (t.k === 'struct' && t.fields && needCtor(t) && (t.pair || !t.ctors.length || t.ctors.some(f => f.params.slice(1).every(x => x.def != null)))) dflt[i] = defCtor(t); else if (t.k === 'obj') dflt[i] = `(a=>inT(${i},a))`; }
-  return { dflt, js: outJS.join('\n'), funcs: funcs.map(f => ({ id: f.id, n: f.method ? `${f.method.n}::${f.n}` : f.n, l: f.l, vars: f.vars, params: f.params.filter(x => x.n).map(x => x.n), ret: f.ret, lam: f.lam })), main: main.fs[0].id, mainArgs: main.fs[0].params.length,
+  return { dflt, js: outJS.join('\n'), funcs: funcs.map(f => ({ id: f.id, n: f.method ? `${f.method.n}::${f.n}` : f.n, l: f.l, vars: f.vars, params: f.params.filter(x => x.n).map(x => x.n), ret: f.ret, lam: f.lam, caps: f.caps ? [...f.caps].map(([v, c]) => ({ n: v.n, t: c.t, off: c.off })) : [] })), main: main.fs[0].id, mainArgs: main.fs[0].params.length,
     types: tids, gvars, strs, gsize: Math.ceil((gsize + 64) / 4096) * 4096, warns, dirs: L.dirs, loops, recs, cpp, structs: [...structs.values()],
     ops: Object.fromEntries([...structs.values()].filter(s => !s.pair).map(s => { const m = s.m['operator<']?.[0], g = globalScope.vars.get('operator<')?.fs?.find(f => { const t = f.params[0]?.t; return t === s || t?.to === s; }); return [s.id, m ? m.js : g ? g.js : null]; }).filter(x => x[1])),
     eqs: Object.fromEntries([...structs.values()].filter(s => s.m['operator==']).map(s => [s.id, s.m['operator=='][0].js])), dtors: Object.fromEntries([...structs.values()].filter(s => s.dtor).map(s => [s.id, s.dtor.js])),

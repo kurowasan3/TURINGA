@@ -43,9 +43,9 @@ const deref = (v, ix) => (v && v.p !== undefined && v.p > 0 ? ix.find(v.p)?.v ||
 export function arrays(st, iv, { hide = new Set() } = {}) {
   const ix = heapIndex(st), out = [], seen = new Map();
   const frames = [...st.fr].reverse().map((f, d) => ({ f, d })); if (st.g.length) frames.push({ f: { fn: '', v: st.g }, d: 99 });
-  const strs = [];
+  const mid = [];
   for (const { f, d } of frames) {
-    if (d > 0 && d < st.fr.length - 1 && st.fr.length > 4) continue;   // 深い再帰では，いちばん上と main だけ
+    if (d > 0 && d < st.fr.length - 1 && st.fr.length > 4) { mid.push(f); continue; }   // 深い再帰では，いちばん上と main だけ（省いたことは omit で伝える）
     const cur = f.v, sc = new Map([...st.g, ...st.fr.at(-1)?.v || [], ...cur].filter(x => numv(x[1]) !== null).map(x => [x[0], numv(x[1])]));
     const add = (name, v, i0 = 0) => {
       if (hide.has(name)) return;
@@ -64,7 +64,39 @@ export function arrays(st, iv, { hide = new Set() } = {}) {
     }
     const th = cur.find(x => x[0] === 'this' || x[0] === 'self'); const o = th && deref(th[1], ix); if (o && o.k === 'st') o.f.forEach(([k, x]) => { const y = deref(x, ix); if (isArr(y)) add(k, y); });
   }
-  return out.filter(o => !out.some(m => m.kind === 'mat' && m !== o && m.rows.includes(o.v)));
+  const res = out.filter(o => !out.some(m => m.kind === 'mat' && m !== o && m.rows.includes(o.v)));
+  // 省いた段だけにある配列：{ frames: 省いた段の数, names: 名前 }
+  const names = new Set(), drawn = new Set(out.flatMap(o => [o.v.a ?? o.v, ...(o.rows || []).map(r => r.a ?? r)]));
+  for (const f of mid) for (const [n, v] of f.v) { const y = deref(v, ix); if (!hide.has(n) && isArr(y) && y.cls !== 'tuple' && !drawn.has(y.a ?? y)) names.add(n); }
+  res.omit = mid.length && names.size ? { frames: mid.length, names: [...names] } : null;
+  return res;
+}
+
+// 表のマスを1つ書いたとき，その値を計算するために，同じ表のどのマスを読んだか。実行中の読み書きの記録だけから求める（推測はしない）
+//   C/C++：rd・wr は番地（for の i++ が同じ手に入るときは，それより前の分が r1・w1）。Python：rc・wc は「リストの ID:添字」か「フレーム/変数の名前」。間に変数をはさむときは，その変数に書いた手までさかのぼる
+//   どのマスが選ばれたか（max・min の結果）は分からないので，読んだマスをすべて返す
+export function flowIndex(steps) {
+  const R = (s) => s.rc || s.r1 || s.rd || [], W = (s) => s.wc || s.w1 || s.wr || [], at = new Map(); steps.forEach((s, i) => { for (const k of s.wc || s.wr || []) { const a = at.get(k); if (!a) at.set(k, [i]); else if (a.at(-1) !== i) a.push(i); } });
+  const lost = steps.map((s, i) => (s.rx ? i : -1)).filter(i => i >= 0);   // Python で，書いた先が分からなかった手
+  const alive = (id, p, j) => { for (let k = p; k <= j; k++) if (!steps[k].hp.some(h => h.a === id)) return false; return true; };   // Python の ID は，リストが消えると使い回される
+  const last = (k, i) => { const a = at.get(k) || []; let b = -1; for (let lo = 0, hi = a.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (a[m] < i) { b = a[m]; lo = m + 1; } else hi = m - 1; } return b; };
+  const cellKey = (a, r, c) => { const v = a.rows[r]?.el[c]; return v?.a ?? (a.v.el[r]?.p > 0 ? `${a.v.el[r].p}:${c}` : undefined); };
+  return (i, a) => {
+    const s = steps[i]; if (a.kind !== 'mat' || !W(s).length || !s.fr.length) return null;
+    const pos = new Map(); a.rows.forEach((row, r) => row.el.forEach((_, c) => { const k = cellKey(a, r, c); if (k !== undefined) pos.set(k, [r, c]); }));
+    const to = [...new Set(W(s).filter(k => pos.has(k)))]; if (to.length !== 1) return null;   // 1手で2つ以上書くと，どれがどれから来たか分けられない
+    const from = new Set(), done = new Set(), q = [i]; let n = 0;
+    while (q.length && n++ < 3000) {
+      const j = q.pop(); if (done.has(j)) continue; done.add(j);
+      const ks = [...R(steps[j])], d = steps[j].fr.length;
+      if (steps[j].ev !== 'call') for (let k = j - 1; k >= 0 && steps[k].fr.length > d; k--) {   // 同じ文の中で呼んだ関数：渡した値と，返した値
+        if (steps[k].fr.length !== d + 1) continue; if (steps[k].ev === 'call') ks.push(...R(steps[k])); else if (steps[k].ev === 'ret' && steps[k].rv !== undefined) { const w = W(steps[k]).filter(x => pos.has(x)); if (w.length) ks.push(...w); else if (!done.has(k)) q.push(k); }
+      }
+      for (const k of ks) { if (pos.has(k) && k !== to[0]) { from.add(k); continue; } const p = last(k, j); if (p < 0 || done.has(p) || steps[p].w1 && !steps[p].w1.includes(k)) continue;   // i++ で決まった値は，表から来たものではない
+         if (steps[p].rc && String(k).includes(':') && (lost.some(x => x > p && x < j) || !alive(+String(k).split(':')[0], p, j))) continue; q.push(p); }
+    }
+    return from.size ? { to: pos.get(to[0]), from: [...from].map(k => pos.get(k)).sort((x, y) => x[0] - y[0] || x[1] - y[1]) } : null;
+  };
 }
 
 // つながった節点（連結リスト・木）。links：節点どうしを指すフィールド

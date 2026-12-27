@@ -71,6 +71,130 @@ def _static(tree):
     walk(tree, 0, 'main')
     return {'loops': loops, 'recs': recs}
 
+class _No(Exception): pass
+_FN = {'min': min, 'max': max, 'abs': abs, 'len': len, 'int': int, 'float': float, 'ord': ord, 'sum': sum, 'range': range, 'bool': bool}
+_NUM = (int, float, bool)
+class _Flow:
+    # 1つの文が読み書きするマスと変数を，実行の直前に求める。副作用がないと分かる式だけを計算し，少しでも分からなければ「不明」にする
+    def __init__(self, tree):
+        self.at = {}; self.ser = {}; self.nf = 0   # フレームの通し番号（id は使い回されるので）
+        for s in ast.walk(tree):
+            if not isinstance(s, ast.stmt) or isinstance(s, (ast.FunctionDef, ast.ClassDef)): continue
+            body = getattr(s, 'body', None); end = max(body[0].lineno - 1, s.lineno) if isinstance(body, list) and body else s.end_lineno
+            for l in range(s.lineno, end + 1): self.at.setdefault(l, []).append(s)
+    def ev(self, n, env, f, R):
+        E = lambda x: self.ev(x, env, f, R)
+        self.k += 1
+        if self.k > 4000: raise _No
+        t = type(n)
+        if t is ast.Constant: return n.value
+        if t is ast.Name:
+            if n.id in env: return env[n.id]
+            if n.id in f.f_locals: v = f.f_locals[n.id]
+            elif n.id in f.f_globals: v = f.f_globals[n.id]
+            else: raise _No
+            R.append('%d/%s' % (self.ser.get(id(f), 0), n.id)); return v
+        if t is ast.Subscript:
+            b, i = E(n.value), E(n.slice)
+            if type(b) not in (list, str, tuple) or type(i) is not int or not -len(b) <= i < len(b): raise _No
+            if type(b) is list: R.append('%d:%d' % (id(b), i % len(b)))
+            return b[i]
+        if t is ast.BinOp:
+            a, b = E(n.left), E(n.right)
+            if type(a) not in _NUM or type(b) not in _NUM: raise _No
+            o = type(n.op)
+            if o is ast.Add: return a + b
+            if o is ast.Sub: return a - b
+            if o is ast.Mult: return a * b
+            if o in (ast.FloorDiv, ast.Mod, ast.Div) and b: return a // b if o is ast.FloorDiv else a % b if o is ast.Mod else a / b
+            raise _No
+        if t is ast.UnaryOp:
+            a = E(n.operand)
+            if type(a) not in _NUM: raise _No
+            o = type(n.op); return not a if o is ast.Not else -a if o is ast.USub else +a if o is ast.UAdd else ~a
+        if t is ast.BoolOp:
+            for x in n.values:
+                v = E(x)
+                if type(v) not in _NUM: raise _No
+                if bool(v) != isinstance(n.op, ast.And): return v
+            return v
+        if t is ast.Compare:
+            a = E(n.left)
+            for o, x in zip(n.ops, n.comparators):
+                b = E(x); o = type(o)
+                if not (type(a) in _NUM and type(b) in _NUM or type(a) is str and type(b) is str): raise _No
+                if o is ast.Eq: r = a == b
+                elif o is ast.NotEq: r = a != b
+                elif o is ast.Lt: r = a < b
+                elif o is ast.LtE: r = a <= b
+                elif o is ast.Gt: r = a > b
+                elif o is ast.GtE: r = a >= b
+                else: raise _No
+                if not r: return False
+                a = b
+            return True
+        if t is ast.IfExp: return E(n.body) if E(n.test) else E(n.orelse)
+        if t is ast.Tuple: return tuple(E(x) for x in n.elts)
+        if t in (ast.GeneratorExp, ast.ListComp):
+            if len(n.generators) != 1: raise _No
+            g = n.generators[0]; it = E(g.iter)
+            if type(it) is not range or len(it) > 400 or type(g.target) is not ast.Name or g.is_async: raise _No
+            r = []
+            for v in it:
+                e2 = dict(env); e2[g.target.id] = v
+                if all(self.ev(c, e2, f, R) for c in g.ifs): r.append(self.ev(n.elt, e2, f, R))
+            return r
+        if t is ast.Call and type(n.func) is ast.Name and n.func.id in _FN and not n.keywords and n.func.id not in f.f_locals and n.func.id not in f.f_globals:
+            a = [E(x) for x in n.args]; q = a[0] if len(a) == 1 and type(a[0]) in (list, tuple) else a
+            if n.func.id == 'len':
+                if len(a) != 1 or type(a[0]) not in (list, str, tuple): raise _No
+            elif n.func.id in ('int', 'float', 'ord'):
+                if len(a) != 1 or type(a[0]) not in _NUM + (str,): raise _No
+            elif not a or len(q) > 400 or not all(type(x) in _NUM for x in q): raise _No
+            elif q is not a and type(q) is list: R.extend('%d:%d' % (id(q), i) for i in range(len(q)))
+            try: return _FN[n.func.id](*a)
+            except Exception: raise _No
+        raise _No
+    def names(self, s):
+        W = []
+        def go(n):
+            if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)): W.append(n.id)
+            for c in ast.iter_child_nodes(n):
+                if not isinstance(c, ast.stmt) or c.lineno == s.lineno: go(c)
+        go(s); return W
+    def __call__(self, f, l):
+        ss = self.at.get(l, [])
+        if not ss: return None
+        self.k = 0; R, W = [], []
+        try:
+            if len(ss) != 1: raise _No
+            s = ss[0]
+            if isinstance(s, (ast.If, ast.While)) and s.body[0].lineno > l:
+                return ([], [], 0) if not any(isinstance(z, (ast.Call, ast.NamedExpr)) for z in ast.walk(s.test)) else ([], self.names(s), 1)
+            if isinstance(s, (ast.Pass, ast.Break, ast.Continue)): return ([], [], 0)
+            if not isinstance(s, (ast.Assign, ast.AugAssign)) or s.end_lineno != s.lineno: raise _No
+            aug = isinstance(s, ast.AugAssign)
+            def tgt(t):
+                if type(t) is ast.Name:
+                    W.append('%d/%s' % (self.ser.get(id(f), 0), t.id))
+                    if aug: R.append(W[-1])
+                elif type(t) is ast.Subscript:
+                    b, i = self.ev(t.value, {}, f, []), self.ev(t.slice, {}, f, [])
+                    if type(b) is not list or type(i) is not int or not -len(b) <= i < len(b): raise _No
+                    W.append('%d:%d' % (id(b), i % len(b)))
+                    if aug: R.append(W[-1])
+                elif type(t) is ast.Tuple:
+                    # a, d[a] = … のように，先に入れた変数を後の添字に使うと，実行の前には決まらない
+                    if any(type(x) is not ast.Name for x in t.elts) and any(type(x) is ast.Name for x in t.elts): raise _No
+                    for x in t.elts: tgt(x)
+                else: raise _No
+            for t in ([s.target] if aug else s.targets): tgt(t)
+            if len(W) > 1 and not aug and len(s.targets) > 1: raise _No
+            self.ev(s.value, {}, f, R)
+            return (list(dict.fromkeys(R))[:400], W, 0)
+        except _No:
+            return ([], ['%d/%s' % (self.ser.get(id(f), 0), x) for s in ss for x in self.names(s)], 1)
+
 def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, caph=300, time_limit=10):
     res = {'ok': True, 'out': '', 'err': '', 'warns': [], 'steps': [], 'inv': [], 'ops': 0, 'heap': 0, 'stack': 0, 'leaks': [], 'dirs': []}
     lines = src.split('\n')
@@ -102,6 +226,7 @@ def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, ca
             if not ok:
                 v['ng'] += 1
                 if len(v['at']) < 20: v['at'].append(len(steps) if mode == 'trace' else v['n'])
+    flow = _Flow(tree) if mode == 'trace' else None; pend = {}
     def snap(f, ev, l, rv=None):
         fs = []; q = ({}, [])
         z = f
@@ -120,16 +245,24 @@ def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, ca
             a = q[1][i]; i += 1; x = q[0][a]
             hp.append({'a': a, 'ty': type(x).__name__, 'v': sn.obj(x, q)})
         o = {'l': l, 'fr': fr, 'g': glob, 'hp': hp, 'on': out.n, 'N': cnt[0], 'rd': [], 'wr': []}
+        z = pend.pop(id(f), None) if ev != 'call' else None
+        o['rc'], o['wc'] = (z[0], z[1]) if z else ([], [])
+        if z and z[2]: o['rx'] = 1
         if ev: o['ev'] = ev
         if ev == 'ret' and rv is not None: o['rv'] = repr(rv)[:60]
         steps.append(o)
         if len(steps) >= max_steps: res['truncated'] = True; raise _Stop('max')
     def tr(f, ev, arg):
         if f.f_code.co_filename != _FILE: return None
+        if ev == 'call' and flow: flow.nf += 1; flow.ser[id(f)] = flow.nf
         if ev == 'line':
             cnt[0] += 1
             if inv: check(f, f.f_lineno)
-            if mode == 'trace': snap(f, None, f.f_lineno)
+            if mode == 'trace':
+                snap(f, None, f.f_lineno)
+                if f.f_code.co_name == '<module>' or not f.f_code.co_name.startswith('<'):
+                    z = flow(f, f.f_lineno)
+                    if z: pend[id(f)] = z
             elif not cnt[0] & 4095 and time.perf_counter() - t0 > time_limit: raise _Stop('time')
         elif mode == 'trace' and f.f_code.co_name not in ('<module>',) and not f.f_code.co_name.startswith('<'):
             if ev == 'call': snap(f, 'call', f.f_lineno)

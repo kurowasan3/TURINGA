@@ -269,7 +269,7 @@ const asr=(c,l)=>{if(!c){L=l;fail('assert の条件が成り立ちません');}}
 // ---- 不変条件とトレース
 const IV=new Map();const INV=(l,s,f)=>{let r=IV.get(l+s);if(!r){r={l,src:s,n:0,ng:0,at:[]};IV.set(l+s,r);}const a=RD.length,b=WR.length,n0=N;let ok;try{ok=!!f();}catch(e){ok=false;r.err=e.message;}RD.length=a;WR.length=b;N=n0;r.n++;if(!ok){r.ng++;if(r.at.length<20)r.at.push(TRC?H.steps.length:r.n);}};
 let CUR=[];
-const TR={call(id,l){S(l,'call');},ret(id){S(0,'ret');},rv(v){TR.v=v;return v;},v:undefined};
+let HD=null;const TR={hd(){HD=[RD.length,WR.length];},cap(env){FS[FS.length-1].cap=env.cap;},call(id,l){S(l,'call');},ret(id){S(0,'ret');},rv(v){TR.v=v;return v;},v:undefined};
 function S(l,ev){if(l)L=l;FS[FS.length-1].l=L;if(H.steps.length>=H.maxSteps){if(!H.trunc){H.trunc=1;}if(H.stopAtMax)throw new RE('__max','max');return;}const o=snap(L,ev);H.steps.push(o);RD.length=0;WR.length=0;if(OUT.length>1)OUT=[OUT.join('')];}
 `;
 const SNAP = String.raw`
@@ -290,10 +290,10 @@ function val(t,a,d){const y=t;
     default:return{v:'?',a};}}
 const sget0=(a)=>{const d=F64[a>>3],n=Math.min(I32[a+8>>2],2000);let s='';for(let i=0;i<n;i++)s+=String.fromCharCode(U8[d+i]);return s;};
 function snap(l,ev){
-  const fr=[];for(const f of FS){if(f.id<0)continue;const m=NM[f.id],vs=[];for(const v of m.vars){const a=f.fp+v.off;if(SH[a]===0||SH[a]===4)continue;const x=val(v.t,a,0);vs.push([v.n,x,H.tname(v.t)]);}fr.push({fn:m.n,id:f.id,fp:f.fp,l:f.l,v:vs,ps:m.params});}
+  const fr=[];for(const f of FS){if(f.id<0)continue;const m=NM[f.id],vs=[];for(const v of m.vars){const a=f.fp+v.off;if(SH[a]===0||SH[a]===4)continue;const x=val(v.t,a,0);vs.push([v.n,x,H.tname(v.t)]);}if(f.cap)for(const c of m.caps)if(!vs.some(x=>x[0]===c.n))vs.push([c.n,val(c.t,f.cap+c.off,0),H.tname(c.t),'cap']);fr.push({fn:m.n,id:f.id,fp:f.fp,l:f.l,v:vs,ps:m.params});}
   const g=H.gvars.map(v=>[v.n,val(v.t,v.off,0),H.tname(v.t)]);
   const hp=[];for(const[a,k]of BLK){if(k.kind==='cpp')continue;if(hp.length>=H.capH)break;if(k.dead){hp.push({a,n:k.n,dead:1,kind:k.kind,l:k.l});continue;}const t=k.ty>=0?TY[k.ty]:null,s=t?SZ[k.ty]:1;const c=t?Math.floor(k.n/s):0;hp.push({a,n:k.n,kind:k.kind,l:k.l,ty:t?H.tname(t)+(c>1||k.kind==='new[]'?'['+c+']':''):'?',v:t?(c===1&&k.kind!=='new[]'?val(t,a,0):val({k:'arr',of:t,n:c},a,0)):null});}
-  const o={l,fr,g,hp,on:OUTN,N,rd:RD.slice(-64),wr:WR.slice(-64)};if(ev)o.ev=ev;if(ev==='ret'){if(TR.v!==undefined){const y=NM[FS[FS.length-1].id].ret;o.rv=y.k==='ptr'?(TR.v?hex(TR.v):'NULL'):y.c?"'"+String.fromCharCode(TR.v)+"'":y.b?(TR.v?'true':'false'):typeof TR.v==='bigint'?TR.v.toString():typeof TR.v==='number'&&!Number.isInteger(TR.v)?+TR.v.toPrecision(6):TR.v;}TR.v=undefined;}return o;
+  const o={l,fr,g,hp,on:OUTN,N,rd:RD.slice(-64),wr:WR.slice(-64)};if(HD){o.r1=RD.slice(0,HD[0]).slice(-64);o.w1=WR.slice(0,HD[1]).slice(-64);HD=null;}if(ev)o.ev=ev;if(ev==='ret'){if(TR.v!==undefined){const y=NM[FS[FS.length-1].id].ret;o.rv=y.k==='ptr'?(TR.v?hex(TR.v):'NULL'):y.c?"'"+String.fromCharCode(TR.v)+"'":y.b?(TR.v?'true':'false'):typeof TR.v==='bigint'?TR.v.toString():typeof TR.v==='number'&&!Number.isInteger(TR.v)?+TR.v.toPrecision(6):TR.v;}TR.v=undefined;}return o;
 }
 `;
 
