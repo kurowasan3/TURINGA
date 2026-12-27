@@ -2,13 +2,26 @@
 //   lang：c・cpp・py  engine：builtin（内蔵の C/C++ 実行系）・clang（本物の Clang）  mode：run・trace・count・mem
 import { runC, compileC, execC, CErr } from './cruntime.js';
 import { PY } from './pysrc.js';
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 
 const ROOT = new URL('../../vendor/', import.meta.url);
 const isNode = typeof process === 'object' && !!process.versions?.node;
 
 // ---------------------------------------------------------------- Python（Pyodide）
 let py = null;
+// 書いたコードがページの外と通信したり，保存した記録を読んだりできないようにする（読み込みが終わったあとは，どれも使わない）
+//   ・Python から JavaScript へ出る口（js・pyodide の各モジュール）を閉じる
+//   ・この Worker の通信・保存の機能を消す（Python 用の Worker は Python だけを動かす。runner.js の kindOf）
+const NET = ['fetch', 'XMLHttpRequest', 'WebSocket', 'WebSocketStream', 'WebTransport', 'EventSource', 'importScripts', 'indexedDB', 'caches', 'cookieStore', 'BroadcastChannel', 'Worker', 'SharedWorker', 'navigator'];
+function isolate(p) {
+  for (const m of ['js', 'pyodide_js']) p.unregisterJsModule(m);
+  p.runPython(`
+import sys
+for _m in [k for k in sys.modules if k.split('.')[0] in ('js', 'pyodide_js', 'pyodide', '_pyodide', '_pyodide_core')] + ['js', 'pyodide_js', 'pyodide']: sys.modules[_m] = None
+del _m`);
+  if (isNode) return;
+  for (const k of NET) for (let o = self; o; o = Object.getPrototypeOf(o)) if (o === self || Object.hasOwn(o, k)) try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch { delete o[k]; }
+}
 export async function loadPy(post = () => {}) {
   if (!py) {
     post({ st: 'Python を読み込んでいます（初回は約13MB）' });
@@ -16,7 +29,7 @@ export async function loadPy(post = () => {}) {
       const { loadPyodide } = await import(new URL('pyodide/pyodide.mjs', ROOT).href);
       const dir = new URL('pyodide/', ROOT);
       const p = await loadPyodide({ indexURL: isNode ? decodeURIComponent(dir.pathname) : dir.href, stdout: () => {}, stderr: () => {} });
-      p.runPython(PY); return p.globals.get('_api');
+      p.runPython(PY); const api = p.globals.get('_api'); isolate(p); return api;
     })().catch(e => { py = null; throw e; });
   }
   return py;

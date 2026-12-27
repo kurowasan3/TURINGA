@@ -2,7 +2,7 @@
 //   C と，競技・教科書でよく使う C++ の一部（vector・string・map・sort・テンプレート関数・ラムダなど）を，
 //   「仮想のメモリ（番地つき）を読み書きする JavaScript」に変換する。実行は cruntime.js。
 //   変数はすべて仮想メモリに置くので，スタック・ヒープ・ポインタの動きをそのまま表示できる。
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 
 export class CErr extends Error {
   constructor(msg, line, kind = 'compile') { super(msg); this.line = line; this.kind = kind; }
@@ -76,7 +76,16 @@ export function lex(src) {
   const toks = [], macros = new Map(), dirs = [], invs = new Map(), incs = [];
   const lines = src.split(/\r?\n/);
   let cpp = false, inC = false;
-  const skip = [];
+  const skip = [], skipping = () => skip.some(x => x.s);
+  // #if の条件（整数の定数式・defined・マクロ）。読めない式は，黙って真とせずに「使えない」と伝える
+  const ppCond = (e, l) => {
+    const no = () => { throw new CErr(`#if ${e} の条件は内蔵の実行系では調べられません`, l, 'unsupported'); };
+    let s = e.replace(/\bdefined\s*(?:\(\s*(\w+)\s*\)|(\w+))/g, (_, a, b) => (macros.has(a || b) ? ' 1 ' : ' 0 '));
+    for (let k = 0; k < 20 && /[A-Za-z_]\w*/.test(s.replace(/\b\d\w*/g, '')); k++) s = s.replace(/\b[A-Za-z_]\w*/g, (w) => { const m = macros.get(w); if (m?.params) no(); return m ? ` (${m.body}) ` : ' 0 '; });
+    s = s.replace(/\b(0[xX][\da-fA-F]+|\d+)[uUlL]*\b/g, (_, a) => String(Number(/^0[0-7]+$/.test(a) ? '0o' + a.slice(1) : a)));
+    if (!/^(?:\d+|&&|\|\||[=!<>]=|[<>!()+\-*%\s])+$/.test(s)) no();
+    try { return !!new Function(`return (${s});`)(); } catch { return no(); }
+  };
   const scan = (s, l, out) => {
     let i = 0;
     while (i < s.length) {
@@ -112,7 +121,7 @@ export function lex(src) {
       if ((m = /^(0[xX][\da-fA-F']+|0[bB][01']+|(\d[\d']*\.?\d*|\.\d+)([eE][+-]?\d+)?)([uUlLfF]*)/.exec(s.slice(i))) && /[\d]/.test(m[0])) {
         i += m[0].length;
         const b = m[1].replace(/'/g, ''), suf = m[4].toLowerCase(), hex = /^0[xXbB]/.test(b);
-        if (!hex && /[.eE]/.test(b)) out.push({ t: 'num', v: b, n: Number(b), ty: suf.includes('f') ? T.float : T.double, l });
+        if (!hex && /[.eE]/.test(b)) out.push({ t: 'num', v: b, n: suf.includes('f') ? Math.fround(Number(b)) : Number(b), ty: suf.includes('f') ? T.float : T.double, l });
         else {
           let v; try { v = BigInt(/^0[0-7]+$/.test(b) ? '0o' + b.slice(1) : b); } catch { throw new CErr(`数の書き方が正しくありません：${b}`, l); }
           const u = suf.includes('u'), ll = suf.includes('l');
@@ -126,7 +135,7 @@ export function lex(src) {
         for (; j < s.length && s[j] !== c; j++) {
           if (s[j] === '\\') {
             j++;
-            if (s[j] === 'x') { const h = /^[\da-fA-F]{1,2}/.exec(s.slice(j + 1)); r += String.fromCharCode(parseInt(h ? h[0] : '0', 16)); j += h ? h[0].length : 0; } else if (s[j] in ESC) r += String.fromCharCode(ESC[s[j]]); else r += s[j];
+            if (s[j] === 'x') { const h = /^[\da-fA-F]{1,2}/.exec(s.slice(j + 1)); r += String.fromCharCode(parseInt(h ? h[0] : '0', 16)); j += h ? h[0].length : 0; } else if (/[0-7]/.test(s[j] || '')) { const o = /^[0-7]{1,3}/.exec(s.slice(j))[0]; r += String.fromCharCode(parseInt(o, 8) & 255); j += o.length - 1; } else if (s[j] in ESC) r += String.fromCharCode(ESC[s[j]]); else r += s[j];
           } else { const cp = String.fromCodePoint(s.codePointAt(j)); r += utf8(cp); j += cp.length - 1; }
         }
         if (j >= s.length) throw new CErr('文字列・文字が閉じていません', l);
@@ -145,10 +154,11 @@ export function lex(src) {
     const m = !inC && /^\s*#\s*(\w+)\s*(.*)$/.exec(s);
     if (m) {
       const [, d, restRaw] = m, rest = restRaw.replace(/\/\/.*$|\/\*.*?\*\//g, '').trim();
+      // skip の要素：{ s: いま飛ばしているか, t: どれかの枝をもう選んだか }
       if (d === 'endif') { skip.pop(); continue; }
-      if (d === 'else') { skip.push(!skip.pop()); continue; }
-      if (/^(ifdef|ifndef|if)$/.test(d)) { const has = macros.has(rest.split(/\s/)[0]); skip.push(d === 'ifdef' ? !has : d === 'ifndef' ? has : rest === '0'); continue; }
-      if (skip.some(Boolean)) continue;
+      if (d === 'else' || d === 'elif') { const z = skip.pop(); if (!z) throw new CErr(`#${d} に対応する #if がありません`, l); const on = !z.t && (d === 'else' || skipping() || ppCond(rest, l)); skip.push({ s: !on, t: z.t || on }); continue; }
+      if (/^(ifdef|ifndef|if)$/.test(d)) { const on = skipping() || (d === 'if' ? ppCond(rest, l) : macros.has(rest.split(/\s/)[0]) === (d === 'ifdef')); skip.push({ s: !on, t: on }); continue; }
+      if (skipping()) continue;
       if (d === 'include') { const h = rest.replace(/[<>"]/g, ''); incs.push(h); if (!/\.h$/.test(h) || h === 'bits/stdc++.h') cpp = true; continue; }
       if (d === 'define') {
         const f = /^(\w+)\(([^)]*)\)\s*(.*)$/.exec(rest) || /^(\w+)()\s*(.*)$/.exec(rest);
@@ -159,7 +169,7 @@ export function lex(src) {
       if (d === 'pragma') continue;
       throw new CErr(`#${d} は内蔵の実行系では使えません`, l, 'unsupported');
     }
-    if (!skip.some(Boolean)) scan(s, l, toks);
+    if (!skipping()) scan(s, l, toks);
   }
   toks.push({ t: 'eof', v: '（終わり）', l: lines.length });
   return { toks, dirs, invs, cpp, incs };
@@ -170,6 +180,8 @@ const PREC = { '*': 12, '/': 12, '%': 12, '+': 11, '-': 11, '<<': 10, '>>': 10, 
 const ASSIGN = new Set(['=', '+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=']);
 const CONSTS = { INT_MAX: [2147483647, T.int], INT_MIN: [-2147483648, T.int], UINT_MAX: [4294967295, T.uint], LLONG_MAX: [9223372036854775807n, T.long], LLONG_MIN: [-9223372036854775808n, T.long], LONG_MAX: [9223372036854775807n, T.long], INT64_MAX: [9223372036854775807n, T.long], CHAR_BIT: [8, T.int], RAND_MAX: [2147483647, T.int], M_PI: [Math.PI, T.double], DBL_MAX: [Number.MAX_VALUE, T.double], DBL_EPSILON: [2 ** -52, T.double], EOF: [-1, T.int], EXIT_SUCCESS: [0, T.int], EXIT_FAILURE: [1, T.int] };
 const MATH1 = new Set(['sqrt', 'sin', 'cos', 'tan', 'exp', 'log', 'log2', 'log10', 'floor', 'ceil', 'fabs', 'round', 'atan', 'asin', 'acos', 'trunc', 'cbrt', 'sinh', 'cosh', 'tanh']);
+// scanf の書式：[1]=* [2]=幅 [3]=長さの修飾 [4]=変換（[…] を含む）
+export const SCAN = /%(\*?)(\d*)(hh|h|ll|l|z|j|t)?(\[\^?\]?[^\]]*\]|[diouxXcsfeEgG%])/g;
 const CTYPE = new Set(['isdigit', 'isalpha', 'isalnum', 'isspace', 'isupper', 'islower', 'ispunct', 'toupper', 'tolower']);
 const TYPEDEFS = { size_t: T.ulong, int64_t: T.long, uint64_t: T.ulong, int32_t: T.int, uint32_t: T.uint, int16_t: T.short, uint16_t: T.ushort, int8_t: T.char, uint8_t: T.uchar, intptr_t: T.long, uintptr_t: T.ulong, ptrdiff_t: T.long, ssize_t: T.long };
 
@@ -376,6 +388,17 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     while (d-- > v.depth) s += (s ? '.' : '') + 'env';
     return `(${s}.fp+${v.off})`;
   }
+  // ラムダが値でキャプチャした変数：写しの場所（内側のラムダからは，外側のラムダの写しをたどる）。値キャプチャでなければ null
+  function capOf(v, f = fn, s = 'env') {
+    if (v.g || !f?.lam || v.depth === (f.depth || 0)) return null;
+    if (!f.byVal?.(v)) return f.parent ? capOf(v, f.parent, s + '.env') : null;
+    if (!f.caps.has(v)) {
+      const t = v.t.k === 'ref' ? v.t.to : v.t, a = Math.max(align(t), 1), off = Math.ceil(f.capSize / a) * a; f.capSize = off + size(t);
+      const of = fn; fn = f.parent; const o = capOf(v), src = o ? o.a : v.t.k === 'ref' ? `lp(${addrOf(v)})` : addrOf(v); fn = of;
+      f.caps.set(v, { t, off, src });
+    }
+    const c = f.caps.get(v); return { t: c.t, a: `(${s}.cap+${c.off})`, mut: f.mut };
+  }
   const push = () => { scope = { vars: new Map(), up: scope, fnB: scope.fnB }; };
   function addVar(n, t, l, stat = false) {
     if (scope.vars.has(n) && scope.vars.get(n).k !== 'fn') err(`変数 ${n} が同じ範囲で2回宣言されています`, l);
@@ -463,7 +486,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     if (t.k === 'int' && e.c != null && f.k === 'int' && !t.b) { const v = t.s === 8 ? (t.u ? BigInt.asUintN(64, BigInt(e.c)) : BigInt.asIntN(64, BigInt(e.c))) + 'n' : t.s === 4 && !t.u ? Number(BigInt.asIntN(32, BigInt(e.c))) : null; if (v != null) return typeof v === 'number' && v < 0 || String(v)[0] === '-' ? `(${v})` : String(v); }
     if (t.k === 'int') {
       if (f.k === 'int') return wrapInt(t, e.cond && t.b ? `(${e.cond})` : e.js, f);
-      if (f.k === 'flt') return t.b ? `(${e.js}?1:0)` : t.s === 8 ? `BigInt.as${t.u ? 'Uint' : 'Int'}N(64,f2I(${e.js}))` : wrapInt(t, `f2i(${e.js})`, t.s === 4 ? { k: 'int', s: 8.5 } : T.int);
+      if (f.k === 'flt') return t.b ? `(${e.js}?1:0)` : t.s === 8 ? `BigInt.as${t.u ? 'Uint' : 'Int'}N(64,f2I(${e.js}${t.u ? ',1' : ''}))` : t.s === 4 && t.u ? `f2u(${e.js})` : wrapInt(t, `f2i(${e.js})`, t.s === 4 ? { k: 'int', s: 8.5 } : T.int);
       if (isPtr(f) || f.k === 'it' || f.k === 'cin') return t.b ? `(${e.js}?1:0)` : wrapInt(t, `BigInt(${e.js})`, T.ulong);
     }
     if (t.k === 'flt') { if (isNum(f)) { const v = big(f) ? `Number(${e.js})` : e.js; return t.s === 4 && !(f.k === 'flt' && f.s === 4) ? `Math.fround(${v})` : v; } }
@@ -499,11 +522,11 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     if (t.k === 'arr') {
       const parts = []; let i = 0;
       if (tk().t === 'str' && t.of.k === 'int' && t.of.s === 1) { const s = toks[p++].v; need('}'); return `sarr(${a},${t.n},${JSON.stringify(s)})`; }
-      while (!is('}')) { if (eat('[')) { i = Number(constExpr()); need(']'); need('='); } if (i >= t.n) err(`初期化の値が配列の要素数 ${t.n} より多くあります`); parts.push(elemInit(t.of, `(${a}+${i * size(t.of)})`)); i++; if (!eat(',')) break; }
+      while (!is('}')) { if (eat('[')) { i = Number(constExpr()); need(']'); need('='); } if (i >= t.n) err(`初期化の値が配列の要素数 ${t.n} より多くあります`); parts.push(partInit(t.of, `(${a}+${i * size(t.of)})`)); i++; if (!eat(',')) break; }
       r = `z0(${a},${size(t)})` + (needCtor(t.of) && i < t.n ? `,${dfltInit(t, a)}` : '') + parts.map(x => ',' + x).join('');
     } else if (t.k === 'struct' && !(t.ctors.length)) {
       const parts = []; let i = 0;
-      while (!is('}')) { let f = t.fields[i]; if (eat('.')) { const n = ident(); i = t.fields.findIndex(x => x.n === n); f = t.fields[i]; need('='); } if (!f) err(`${t.n} のメンバーより多い値があります`); parts.push(elemInit(f.t, `(${a}+${f.off})`)); i++; if (!eat(',')) break; }
+      while (!is('}')) { let f = t.fields[i]; if (eat('.')) { const n = ident(); i = t.fields.findIndex(x => x.n === n); f = t.fields[i]; need('='); } if (!f) err(`${t.n} のメンバーより多い値があります`); parts.push(partInit(f.t, `(${a}+${f.off})`)); i++; if (!eat(',')) break; }
       r = [`z0(${a},${t.s})`, ...t.fields.slice(i).map(f => fieldInit(f, a)).filter(Boolean), ...parts].join(',');
     } else if (t.k === 'struct') {
       const args = []; while (!is('}')) { args.push(assign()); if (!eat(',')) break; }
@@ -516,6 +539,20 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     need('}'); return r;
   }
   function elemInit(t, a) { return is('{') ? braceInto(t, a) : t.k === 'arr' && tk().t !== 'str' ? err('配列の初期化には { } が要ります') : initTo(t, a, assign()); }
+  // 配列・構造体の要素の初期化。内側の { } を省いたとき（int b[2][3] = {1, 2, 3, 4}）は，並んだ値を順に詰める
+  function partInit(t, a) {
+    if (is('{') || !(t.k === 'arr' || (t.k === 'struct' && !t.pair && !t.ctors.length))) return elemInit(t, a);
+    const parts = []; let e = null;
+    const go = (t, a) => {
+      if (!e && is('{')) { parts.push(braceInto(t, a)); return; }
+      if (t.k === 'arr' && !e && tk().t === 'str' && t.of.k === 'int' && t.of.s === 1) { parts.push(initTo(t, a, assign())); return; }
+      const sub = t.k === 'arr' ? (i) => (i < t.n ? [t.of, i * size(t.of)] : null) : t.k === 'struct' && !t.pair && !t.ctors.length ? (i) => (t.fields[i] ? [t.fields[i].t, t.fields[i].off] : null) : null;
+      if (!e && t.k !== 'arr') e = assign();
+      if (!sub || (e && e.t === t)) { const x = e || assign(); e = null; parts.push(initTo(t, a, x)); return; }
+      for (let i = 0, s; (s = sub(i)); i++) { if (i) { if (!is(',') || ['}', '.', '['].includes(la().v)) return; p++; } go(s[0], `(${a}+${s[1]})`); }
+    };
+    go(t, a); return parts.join(',');
+  }
   // ( … ) で初期化（( は読み終えている）
   function parenInit(t, a) {
     const l = tk().l;
@@ -624,19 +661,19 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     if (!isNum(a.t) || !isNum(b.t)) err(`「${op}」を ${tname(a.t)} と ${tname(b.t)} には使えません`, l);
     let t = commonT(a.t, b.t);
     if (op === '<<' || op === '>>') t = a.t.s < 4 ? T.int : a.t;
-    if (a.c != null && b.c != null && t.k === 'int' && foldable[op]) { let v = foldable[op](BigInt(a.c), BigInt(b.c)); const w = t.s === 8 ? BigInt.asIntN(64, v) : t.u ? BigInt.asUintN(32, v) : BigInt.asIntN(32, v); if (w === v || t.u) { v = t.s === 8 ? w : Number(w); return E(t, t.s === 8 ? `${v < 0 ? `(${v}n)` : v + 'n'}` : `${v < 0 ? `(${v})` : v}`, { c: v }); } }
+    if (a.c != null && b.c != null && t.k === 'int' && foldable[op] && !((op === '<<' || op === '>>') && (b.c < 0 || b.c > 63))) { let v = foldable[op](BigInt(a.c), BigInt(b.c)); const w = t.s === 8 ? BigInt.asIntN(64, v) : t.u ? BigInt.asUintN(32, v) : BigInt.asIntN(32, v); if (w === v || t.u) { v = t.s === 8 ? w : Number(w); return E(t, t.s === 8 ? `${v < 0 ? `(${v}n)` : v + 'n'}` : `${v < 0 ? `(${v})` : v}`, { c: v }); } }
     const x = conv(a, t), y = op === '<<' || op === '>>' ? (t.s === 8 ? conv(b, T.long) : conv(b, T.int)) : conv(b, t);
     if (t.k === 'flt') { if (op === '%' || '&|^'.includes(op) || op === '<<' || op === '>>') err(`「${op}」は小数には使えません`, l); const r = `(${x}${op}${y})`; return E(t, t.s === 4 ? `Math.fround${r}` : r); }
     if (b.c != null && Number(b.c) === 0 && (op === '/' || op === '%')) err('0 で割っています', l);
-    if (t.s === 8) { const w = (s) => `BigInt.as${t.u ? 'Uint' : 'Int'}N(64,${s})`; return E(t, op === '/' || op === '%' ? w(`${x}${op}nz(${y},${l})`) : t.u ? w(`${x}${op}${y}`) : '+-*'.includes(op) ? `ov8(${x}${op}${y},${l})` : w(`${x}${op}${y}`)); }
+    if (t.s === 8) { const w = (s) => `BigInt.as${t.u ? 'Uint' : 'Int'}N(64,${s})`; return E(t, op === '/' && !t.u ? `ov8(${x}/nz(${y},${l}),${l})` : op === '/' || op === '%' ? w(`${x}${op}nz(${y},${l})`) : op === '<<' || op === '>>' ? w(`${op === '<<' && !t.u && !cpp ? `shl8(${x},${y},${l})` : x}${op}sh8(${y},${l})`) : t.u ? w(`${x}${op}${y}`) : '+-*'.includes(op) ? `ov8(${x}${op}${y},${l})` : w(`${x}${op}${y}`)); }
     const U = t.u;
     switch (op) {
       case '+': case '-': return E(t, U ? `(${x}${op}${y}>>>0)` : `ov4(${x}${op}${y},${l})`);
       case '*': return E(t, U ? `(Math.imul(${x},${y})>>>0)` : `mul4(${x},${y},${l})`);
       case '/': return E(t, U ? `(${x}/nz(${y},${l})>>>0)` : `ov4(Math.trunc(${x}/nz(${y},${l})),${l})`);
-      case '%': return E(t, U ? `(${x}%nz(${y},${l})>>>0)` : `(${x}%nz(${y},${l})|0)`);
+      case '%': return E(t, U ? `(${x}%nz(${y},${l})>>>0)` : `md4(${x},nz(${y},${l}),${l})`);
       case '>>': return E(t, `(${x}${U ? '>>>' : '>>'}sh(${y},${l}))`);
-      case '<<': return E(t, `(${x}<<sh(${y},${l})${U ? '>>>0' : ''})`);
+      case '<<': return E(t, U ? `(${x}<<sh(${y},${l})>>>0)` : cpp ? `(${x}<<sh(${y},${l}))` : `shl4(${x},${y},${l})`);
       default: return E(t, `(${x}${op}${y}${U ? '>>>0' : ''})`);
     }
   }
@@ -653,7 +690,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     const l = tk().l, a = cond();
     if (tk().t === 'op' && ASSIGN.has(tk().v)) {
       const op = toks[p++].v;
-      if (!a.lv || a.t.k === 'arr') err(a.t.k === 'arr' ? '配列にまとめて代入はできません' : '左辺に代入できません', l);
+      if (!a.lv || a.t.k === 'arr') err(a.t.k === 'arr' ? '配列にまとめて代入はできません' : a.ro ? '値でキャプチャした変数は書きかえられません（[&] で参照にするか mutable を付けます）' : '左辺に代入できません', l);
       N++;
       if (op === '=') {
         if (is('{')) { const t = tmpOf(a.t); return asg(a, t); }
@@ -701,11 +738,24 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     else { const g = globalScope.vars.get('operator<<'); const f = g && pick(g.fs, [E(T.cout, '0'), e]); if (f) return { ...a, js: `(${a.js},${callFn(f, [], [a, e])})` }; err(`cout で ${tname(t)} は表示できません`, l); }
     return { ...a, js: `(${a.js},${S === 'ERR' ? s.replace(/^W\(/, 'WE(') : s})` };
   }
+  const argTy = (as) => `[${as.map(x => JSON.stringify(x.t.k === 'flt' ? 'f' : x.t.k === 'int' ? (x.t.s === 8 ? 'l' : 'i') : 'p')).join(',')}]`;
+  // cin・cout のメンバー関数。知らないものは，黙って読み飛ばさずに「使えない」と伝える
+  function ioMethod(e, n, as, l) {
+    const V = (js) => E(T.void, `(${e.js},${js})`), B = (js) => E(T.bool, `(${e.js},${js}?1:0)`, { cond: `(${e.js},${js})` }), i = (k) => conv(as[k], T.int);
+    if (['tie', 'sync_with_stdio', 'flush', 'imbue', 'unsetf'].includes(n)) return E(T.int, '0');
+    if (e.t.k === 'cout') { const f = { precision: 'prc', width: 'stw', fill: 'stf' }[n]; if (f && as.length === 1) return V(`${f}(${i(0)})`); if (n === 'put' && as.length === 1) return { ...e, js: `(${e.js},${e.s === 'ERR' ? 'WE' : 'W'}(String.fromCharCode(${i(0)}&255)))` }; } else {
+      if (n === 'get' && !as.length) return E(T.int, `(${e.js},gch())`); if (n === 'peek' && !as.length) return E(T.int, `(${e.js},pch())`);
+      if (n === 'get' && as.length === 1 && as[0].lv && as[0].t.k === 'int' && as[0].t.s === 1) { const j = jt(); return { ...e, js: `(${e.js},${j}=gcn(),cinst()&&${store(as[0].t, as[0].lv, conv(E(T.int, j), as[0].t))})` }; }
+      if (n === 'ignore' && as.length <= 2) return V(`ign(${as[0] ? `Number(${as[0].js})` : 1},${as[1] ? i(1) : -1})`);
+      if (n === 'clear' && !as.length) return V('cclr()'); if (n === 'fail') return B('!cinok()'); if (n === 'good') return B('(cinok()&&!EOFR)'); if (n === 'eof') return B('cineof()');
+    }
+    return err(`${e.t.k === 'cin' ? 'cin' : 'cout'}.${n} は内蔵の実行系では使えません`, l, 'unsupported');
+  }
   function inE(a, e, l) {
     if (!e.lv) err('cin >> の右には変数を書きます', l);
-    const t = e.t; let r = t.k === 'int' ? (t.s === 1 && !t.b ? 'rdc()' : t.s === 8 ? 'rdI()' : 'rdi()') : t.k === 'flt' ? 'rdf()' : isStr(t) ? 'rds()' : err(`cin で ${tname(t)} は読めません`, l);
+    const t = e.t; let r = t.k === 'int' ? (t.s === 1 && !t.b ? 'rdc()' : t.s === 8 ? `rdI(${t.u || 0})` : t.b ? 'rdi(0,1)' : t.u ? `rdi(0,${2 ** (8 * t.s) - 1})` : `rdi(${-(2 ** (8 * t.s - 1))},${2 ** (8 * t.s - 1) - 1})`) : t.k === 'flt' ? 'rdf()' : isStr(t) ? 'rds()' : err(`cin で ${tname(t)} は読めません`, l);
     const j = jt(); N++;
-    return { ...a, js: `(${a.js},${j}=${r},cinok()&&${isStr(t) ? `sset(${e.lv},${j})` : store(t, e.lv, conv(E(t.k === 'int' && t.s < 8 ? T.int : t, j), t))})` };
+    return { ...a, js: `(${a.js},${j}=${r},cinst()&&${isStr(t) ? `sset(${e.lv},${j})` : store(t, e.lv, conv(E(t.k === 'int' && t.s < 8 && t.s !== 4 ? T.int : t, j), t))})` };
   }
   function unary() {
     const t = tk(), l = t.l;
@@ -731,7 +781,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
   }
   function castE(e, ty, l) { if (ty.k === 'void') return E(T.void, e.js); e = { ...decay(e), cast: 1 }; if (e.c != null && ty.k === 'int' && e.t.k === 'int' && !ty.b) { const v = ty.u ? BigInt.asUintN(ty.s * 8, BigInt(e.c)) : BigInt.asIntN(ty.s * 8, BigInt(e.c)); return E(ty, ty.s === 8 ? `(${v}n)` : `(${v})`, { c: ty.s === 8 ? v : Number(v) }); } const js = conv(e, ty, l); return E(ty, js, agg(ty) ? { tmp: e.tmp || !same(e.t, ty) } : {}); }
   function incdec(e, o, pre, l) {
-    if (!e.lv) err(`「${o}${o}」は変数に使います`, l); N++;
+    if (!e.lv) err(e.ro ? '値でキャプチャした変数は書きかえられません（[&] で参照にするか mutable を付けます）' : `「${o}${o}」は変数に使います`, l); N++;
     if (e.t.k === 'it') { const j = jt(); return E(e.t, pre ? `(${j}=${e.lv},sp(${j},itn(lp(${j}),${o === '+' ? 1 : -1})))` : `itp(${e.lv},${o === '+' ? 1 : -1})`); }
     if (!isNum(e.t) && e.t.k !== 'ptr') err(`「${o}${o}」を ${tname(e.t)} には使えません`, l);
     const j = jt(), one = E(T.int, '1', { c: 1 });
@@ -746,13 +796,20 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     return E(ptr(t), `(${j}=nw(${id},${sz},${l}),${init ? init + ',' : ''}${j})`);
   }
   function lambda() {
-    const l = tk().l; need('['); let byVal = false; while (!is(']')) { if (is('=') || (tk().t === 'id' && tk().v !== 'this' && toks[p - 1].v !== '&')) byVal = true; p++; } need(']');
-    if (byVal) warns.push({ l, m: 'ラムダの値キャプチャ（[=] や [x]）は，内蔵の実行系では参照キャプチャとして扱います' });
-    const ps = is('(') ? params() : []; eat('mutable'); let ret = T.auto; if (eat('->')) ret = typeName();
+    const l = tk().l; need('['); let all = false; const names = new Set();
+    while (!is(']')) {
+      if (is('=') && [',', ']'].includes(la().v)) { all = true; p++; } else if (eat('&')) { if (tk().t === 'id') { ident(); if (is('=')) unsup('[&x = 式] のキャプチャ', l); } } else { eat('*'); const n = ident(); if (is('=')) unsup('[x = 式] のキャプチャ', l); if (n !== 'this') { const v = lookup(n); if (!v) err(`${n} は宣言されていません`, l); names.add(v); } }
+      if (!eat(',')) break;
+    }
+    const refs = new Set(); { let q = p - 1; while (toks[q].v !== '[' || toks[q].t !== 'op') { if (toks[q].t === 'id' && toks[q - 1].v === '&') refs.add(lookup(toks[q].v)); q--; } } need(']');
+    const ps = is('(') ? params() : [], mut = eat('mutable'); let ret = T.auto; if (eat('->')) ret = typeName();
     if (ps.some(x => x.t.k === 'auto' || (x.t.k === 'ref' && x.t.to.k === 'auto'))) unsup('引数が auto のラムダ', l);
-    const f = newFn('ラムダ', ret, ps, l); f.lam = 1; f.depth = (fn?.depth ?? 0) + (fn ? 1 : 0); if (!fn) { fn = { depth: 0, frame: 0, vars: [], tmp: 0 }; f.depth = 1; }
+    const f = newFn('ラムダ', ret, ps, l); f.lam = 1; f.parent = fn; f.mut = mut; f.caps = new Map(); f.capSize = 0; f.byVal = (v) => names.has(v) || (all && !refs.has(v)); f.depth = (fn?.depth ?? 0) + (fn ? 1 : 0); if (!fn) { fn = { depth: 0, frame: 0, vars: [], tmp: 0 }; f.depth = 1; }
     fnBody(f); if (f.ret.k === 'auto') f.ret = T.void;
-    return E({ k: 'lam', ret: f.ret, params: ps.map(x => x.t) }, `mkl(${f.id},${f.depth > 1 ? '{fp,env}' : '{fp}'})`);
+    const T0 = { k: 'lam', ret: f.ret, params: ps.map(x => x.t) }, e0 = f.depth > 1 ? 'fp,env' : 'fp';
+    if (!f.caps.size) return E(T0, `mkl(${f.id},{${e0}})`);
+    const j = jt(), cp = [...f.caps].map(([v, c]) => `cpT(${tid(c.t)},${j}+${c.off},${c.src})`);   // 作った時点の値を写し取る
+    return E(T0, `(${j}=hal(${f.capSize},'cpp'),${cp.join(',')},mkl(${f.id},{${e0},cap:${j}}))`);
   }
   function primary() {
     const t = tk(), l = t.l; p++;
@@ -762,7 +819,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     if (t.v === '(') { const g = noGt; noGt = false; const e = expr(); noGt = g; need(')'); return { ...e, asg: undefined }; }
     if (t.t === 'id') {
       const v = lookup(t.v);
-      if (v) return v.k === 'const' ? E(v.t, String(v.v), { c: v.v }) : v.k === 'js' ? E(v.t, v.js) : v.k === 'fn' ? { t: { k: 'fns', fs: v.fs }, fs: v.fs } : { ...lv(v.t, addrOf(v)), vn: t.v };
+      if (v) return v.k === 'const' ? E(v.t, String(v.v), { c: v.v }) : v.k === 'js' ? E(v.t, v.js) : v.k === 'fn' ? { t: { k: 'fns', fs: v.fs }, fs: v.fs } : capVar(v) || { ...lv(v.t, addrOf(v)), vn: t.v };
       if (curStruct && fn) { const f = curStruct.fields?.find(x => x.n === t.v), th = lookup('this'); if (f && th) return { ...lv(f.t, `(lp(${addrOf(th)})+${f.off})`), vn: t.v }; if (curStruct.m[t.v] && is('(')) { p++; const fs = curStruct.m[t.v], as = argList(fs, 1), g = pick(fs, as, 1) || err(`${t.v} の引数が合いません`, l); return wrapRet(g.ret, callFn(g, [`lp(${addrOf(th)})`], as)); } }
       if (t.v in CONSTS) { const [c, ty] = CONSTS[t.v]; return E(ty, typeof c === 'bigint' ? `(${c}n)` : `(${c})`, ty.k === 'int' ? { c } : {}); }
       switch (t.v) {
@@ -790,6 +847,8 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     }
     err(t.t === 'eof' ? 'プログラムが途中で終わっています（ } が足りないかもしれません）' : `ここに「${t.v}」は書けません`, l);
   }
+  // 値でキャプチャした変数は，mutable でなければ書きかえられない
+  function capVar(v) { const c = capOf(v); if (!c) return null; const e = lv(c.t, c.a); return c.mut || agg(c.t) ? e : { ...e, lv: undefined, ro: 1 }; }
   function index(a, i, l) {
     N++;
     if (a.t.k === 'struct' && a.t.m['operator[]']) { const f = a.t.m['operator[]'][0]; return wrapRet(f.ret, callFn(f, [a.js], [i])); }
@@ -816,7 +875,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
         const ar = toks[p++].v === '->'; let t = e.t, a = e.js;
         if (ar) { if (t.k === 'it') t = t.of; else { e = decay(e); if (e.t.k !== 'ptr') err(`「->」はポインタに使います（${tname(e.t)} には「.」）`, l); t = e.t.to; a = e.js; } N++; } else if (t.k === 'ptr') err('ポインタのメンバーには「->」を使います', l);
         const n = ident();
-        if (t.k === 'cin' || t.k === 'cout') { need('('); argList(); e = E(T.int, '0'); continue; }
+        if (t.k === 'cin' || t.k === 'cout') { need('('); e = ioMethod(e, n, argList(), l); continue; }
         if (t.k === 'obj') { need('('); e = method(t, a, n, l); continue; }
         if (t.k !== 'struct') err(`${tname(t)} には「${n}」というメンバーはありません`, l);
         if (!t.fields) err(`構造体 ${t.n} の定義がまだありません`, l);
@@ -901,20 +960,20 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     if (MATH1.has(n)) { arg(1); return E(T.double, n === 'round' ? `rnd(${D(0)})` : n === 'fabs' ? `Math.abs(${D(0)})` : `Math.${n}(${D(0)})`); }
     if (CTYPE.has(n)) { arg(1); return E(T.int, `${n}(${i4(0)})`); }
     switch (n) {
-      case 'printf': return E(T.int, `W(fmt(${A.js},[${a.slice(1).map(x => (isStr(x.t) ? err('printf には string をそのまま渡せません（.c_str() を使います）', l) : x.js)).join(',')}],${l},[${a.slice(1).map(x => JSON.stringify(x.t.k === 'flt' ? 'f' : x.t.k === 'int' ? (x.t.s === 8 ? 'l' : 'i') : 'p')).join(',')}]))`);
-      case 'fprintf': return E(T.int, `${A.js === '2' ? 'WE' : 'W'}(fmt(${a[1].js},[${a.slice(2).map(x => x.js).join(',')}],${l}))`);
-      case 'sprintf': return E(T.int, `spr(${A.js},fmt(${a[1].js},[${a.slice(2).map(x => x.js).join(',')}],${l}))`);
+      case 'printf': return E(T.int, `W(fmt(${A.js},[${a.slice(1).map(x => (isStr(x.t) ? err('printf には string をそのまま渡せません（.c_str() を使います）', l) : x.js)).join(',')}],${l},${argTy(a.slice(1))}))`);
+      case 'fprintf': return E(T.int, `${A.js === '2' ? 'WE' : 'W'}(fmt(${a[1].js},[${a.slice(2).map(x => x.js).join(',')}],${l},${argTy(a.slice(2))}))`);
+      case 'sprintf': return E(T.int, `spr(${A.js},fmt(${a[1].js},[${a.slice(2).map(x => x.js).join(',')}],${l},${argTy(a.slice(2))}))`);
       case 'puts': return E(T.int, `W(cstr(${A.js})+'\\n')`); case 'putchar': return E(T.int, `W(String.fromCharCode(${i4(0)}&255))`);
-      case 'scanf': { if (as[0].str == null) err('scanf の書式は文字列で書きます', l); const f = as[0].str, sp = [...f.matchAll(/%(\*?)(\d*)(lld|llu|ld|lu|lf|hhd|hd|d|i|u|f|c|s|x)/g)].filter(m => !m[1]); if (sp.length !== a.length - 1) err(`scanf の書式の数（${sp.length}）と変数の数（${a.length - 1}）が合いません`, l); sp.forEach((m, i) => { const x = a[i + 1]; if (x.t.k !== 'ptr') err(`scanf の ${i + 1} 番目の変数に & が付いていません`, l); const w = /ll|^l[du]/.test(m[3]) ? 8 : m[3] === 'lf' ? 'd' : m[3] === 'f' ? 'f' : /[cs]/.test(m[3]) ? 1 : m[3] === 'hd' ? 2 : m[3] === 'hhd' ? 1 : 4; const ok = w === 'd' ? x.t.to.k === 'flt' && x.t.to.s === 8 : w === 'f' ? x.t.to.k === 'flt' && x.t.to.s === 4 : x.t.to.k === 'int' && x.t.to.s === w; if (!ok) err(`scanf の %${m[3]} と変数の型（${tname(x.t.to)}）が合いません`, l); }); return E(T.int, `scn(${JSON.stringify(f)},[${a.slice(1).map(x => x.js).join(',')}])`); }
+      case 'scanf': { if (as[0].str == null) err('scanf の書式は文字列で書きます', l); const f = as[0].str, sp = [...f.matchAll(SCAN)].filter(m => m[4] !== '%' && !m[1]); if (f.replace(SCAN, '').includes('%')) err(`scanf の書式「${f}」は内蔵の実行系では読めません`, l, 'unsupported'); if (sp.length !== a.length - 1) err(`scanf の書式の数（${sp.length}）と変数の数（${a.length - 1}）が合いません`, l); sp.forEach((m, i) => { const x = a[i + 1]; if (x.t.k !== 'ptr') err(`scanf の ${i + 1} 番目の変数に & が付いていません`, l); const o = x.t.to, h = m[3] || '', w = /[cs[]/.test(m[4][0]) ? 1 : { hh: 1, h: 2, '': 4 }[h] || 8; const ok = /[feEgG]/.test(m[4][0]) ? o.k === 'flt' && o.s === w : o.k === 'int' && o.s === w; if (!ok) err(`scanf の %${h}${m[4]} と変数の型（${tname(o)}）が合いません`, l); }); return E(T.int, `scn(${JSON.stringify(f)},[${a.slice(1).map(x => x.js).join(',')}])`); }
       case 'getchar': return E(T.int, 'gch()');
       case 'fgets': return E(ptr(T.char), `fgs(${A.js},${i4(1)})`);
       case 'getline': return E(T.cin, `gln(${a[1].js})`);
       case 'malloc': return E(pv, `mal(${conv(A, T.long)},${l})`); case 'calloc': return E(pv, `cal(${conv(A, T.long)}*${conv(a[1], T.long)},${l})`);
       case 'realloc': return E(pv, `rea(${A.js},${conv(a[1], T.long)},${l})`); case 'free': return V(`del(${A.js},2,${l})`);
-      case 'memset': return E(pv, `mset(${A.js},${i4(1)},${conv(a[2], T.int)})`); case 'memcpy': case 'memmove': return E(pv, `mcpy(${A.js},${a[1].js},${conv(a[2], T.int)})`);
+      case 'memset': return E(pv, `mset(${A.js},${i4(1)},${conv(a[2], T.int)})`); case 'memcpy': case 'memmove': return E(pv, `mcpy(${A.js},${a[1].js},${conv(a[2], T.int)},${n === 'memmove' ? 1 : 0})`);
       case 'strlen': return E(T.ulong, `BigInt(cstr(${A.js}).length)`); case 'strcmp': return E(T.int, `scmp(${cs(0)},${cs(1)})`); case 'strncmp': return E(T.int, `scmp(${cs(0)}.slice(0,${i4(2)}),${cs(1)}.slice(0,${i4(2)}))`);
       case 'strcpy': return E(ptr(T.char), `scp(${A.js},${cs(1)})`); case 'strcat': return E(ptr(T.char), `scp(${A.js},${cs(0)}+${cs(1)})`); case 'strchr': return E(ptr(T.char), `schr(${A.js},${i4(1)})`);
-      case 'atoi': return E(T.int, `(parseInt(${cs(0)})||0)`); case 'abs': case 'labs': case 'llabs': return A.t.k === 'flt' ? E(A.t, `Math.abs(${A.js})`) : E(A.t.s < 4 ? T.int : A.t, A.t.s === 8 ? `ab8(${A.js})` : `Math.abs(${A.js})`);
+      case 'atoi': return E(T.int, `ati(${cs(0)},${l})`); case 'abs': case 'labs': case 'llabs': return A.t.k === 'flt' ? E(A.t, `Math.abs(${A.js})`) : E(A.t.s < 4 ? T.int : A.t, A.t.s === 8 ? `ov8(ab8(${A.js}),${l})` : `ov4(Math.abs(${A.js}),${l})`);
       case 'pow': return E(T.double, `Math.pow(${D(0)},${D(1)})`); case 'fmod': return E(T.double, `(${D(0)}%${D(1)})`); case 'atan2': case 'hypot': return E(T.double, `Math.${n}(${D(0)},${D(1)})`); case 'fmax': case 'fmin': return E(T.double, `Math.${n.slice(1)}(${D(0)},${D(1)})`);
       case 'rand': return E(T.int, 'rnd32()'); case 'srand': return V('0'); case 'time': return E(T.long, '0n');
       case 'exit': return V(`xit(${i4(0)})`); case 'abort': return V('xit(134)'); case 'assert': return V(`asr(${truth(a[0], l)},${l})`);
@@ -929,7 +988,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
         case 'swap': { const [x, y] = as; if (!x.lv || !y.lv) err('swap には変数を渡します', l); if (agg(x.t)) return V(`swb(${x.lv},${y.lv},${size(x.t)})`); const i = jt(), j = jt(), k = jt(); N += 2; return V(`(${i}=${x.lv},${j}=${y.lv},${k}=${load(x.t, i)},${store(x.t, i, load(y.t, j))},${store(y.t, j, k)})`); }
         case 'sort': case 'stable_sort': arg(2); if (A.t.k === 'rit') return V(`srt(${tid(el)},${a[1].js},${A.js},gtf(${tid(el)}))`); if (!el) err('sort には始まりと終わりを渡します', l); return V(`srt(${tid(el)},${A.js},${a[1].js},${cmpJS(as[2], el)})`);
         case 'reverse': return V(`rvs(${size(el)},${A.js},${a[1].js})`); case 'fill': return V(`fil(${tid(el)},${A.js},${a[1].js},${valOf(a[2], el)})`); case 'iota': return V(`iot(${tid(el)},${A.js},${a[1].js},${conv(a[2], T.long)})`);
-        case 'accumulate': return I8(`acc(${tid(el)},${A.js},${a[1].js},${a[2].t.k === 'flt' ? D(2) : conv(a[2], T.long)})`).t && (a[2].t.k === 'flt' ? E(T.double, `accf(${tid(el)},${A.js},${a[1].js},${D(2)})`) : E(a[2].t, conv(E(T.long, `acc(${tid(el)},${A.js},${a[1].js},${conv(a[2], T.long)})`), a[2].t)));
+        case 'accumulate': return I8(`acc(${tid(el)},${A.js},${a[1].js},${a[2].t.k === 'flt' ? D(2) : conv(a[2], T.long)})`).t && (a[2].t.k === 'flt' ? E(T.double, `accf(${tid(el)},${A.js},${a[1].js},${D(2)})`) : E(a[2].t, conv(E(T.long, `acc(${tid(el)},${A.js},${a[1].js},${conv(a[2], T.long)},${a[2].t.u ? 0 : a[2].t.s},${l})`), a[2].t)));
         case 'lower_bound': case 'upper_bound': return E(A.t, `lbd(${tid(el)},${A.js},${a[1].js},${valOf(a[2], el)},${n === 'upper_bound'},${cmpJS(as[3], el)})`); case 'binary_search': { const c = `bsr(${tid(el)},${A.js},${a[1].js},${valOf(a[2], el)})`; return E(T.bool, `(${c}?1:0)`, { cond: c }); }
         case 'max_element': case 'min_element': return E(A.t, `mxe(${tid(el)},${A.js},${a[1].js},${n === 'max_element'})`);
         case 'find': return E(A.t, `fnd(${tid(el)},${A.js},${a[1].js},${valOf(a[2], el)})`); case 'count': return I8(`BigInt(cnt(${tid(el)},${A.js},${a[1].js},${valOf(a[2], el)}))`);
@@ -1047,7 +1106,9 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
       if (vla) err(cpp ? '配列の要素数は定数にします（大きさが実行時に決まるときは vector を使います）' : '可変長配列（int a[n]）は内蔵の実行系では使えません。malloc を使うか，定数の大きさにします', l1, 'unsupported');
       if (t.k === 'arr' && t.n == null) {       // int a[] = {…}
         if (is('=') && la().t === 'str') t = arr(t.of, la().v.length + 1);
-        else if (is('=') && la().v === '{') { let q = p + 1, dep = 0, c = 0, any = false; for (; ; q++) { const v = toks[q].v; if (toks[q].t === 'op' && '({['.includes(v)) dep++; else if (toks[q].t === 'op' && ')}]'.includes(v)) { dep--; if (!dep) break; } else if (toks[q].t === 'op' && v === ',' && dep === 1) { c++; if (toks[q + 1].v === '}' && toks[q + 1].t === 'op') c--; } if (dep >= 1 && q > p + 1) any = true; } t = arr(t.of, any ? c + 1 : 0); } else err('配列の要素数が要ります', l1);
+        else if (is('=') && la().v === '{') { let q = p + 1, dep = 0, c = 0, any = false; for (; ; q++) { const v = toks[q].v; if (toks[q].t === 'op' && '({['.includes(v)) dep++; else if (toks[q].t === 'op' && ')}]'.includes(v)) { dep--; if (!dep) break; } else if (toks[q].t === 'op' && v === ',' && dep === 1) { c++; if (toks[q + 1].v === '}' && toks[q + 1].t === 'op') c--; } if (dep >= 1 && q > p + 1) any = true; } const n0 = toks[p + 2], leaf = (x) => (x.k === 'arr' ? x.n * leaf(x.of) : 1);
+          // 内側の { } を省いた書き方：int a[][2] = {1, 2, 3, 4} は，値の数から行の数を決める
+          const flat = agg(t.of) && ['num', 'chr'].includes(n0.t); if (flat && t.of.k !== 'arr') err('要素数を省いた構造体の配列は，要素ごとに { } で囲んでください', l1, 'unsupported'); t = arr(t.of, any ? (flat ? Math.ceil((c + 1) / leaf(t.of)) : c + 1) : 0); } else err('配列の要素数が要ります', l1);
       }
       if (t.k === 'auto' || (t.k === 'ref' && t.to.k === 'auto') || (t.k === 'ptr' && t.to.k === 'auto')) {
         need('='); const [e, k] = withN(() => assign()); const b = decay(e); const tt = t.k === 'ref' ? { k: 'ref', to: e.t } : b.t; if (tt.k === 'void') err('値がありません', l1);

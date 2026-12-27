@@ -1,9 +1,9 @@
 // 内蔵の C/C++ 実行系（後半）：仮想メモリ・標準ライブラリ・実行・トレース
 //   番地：0x1000〜 グローバルと文字列／1MB〜 ヒープ／いちばん上の 8MB がスタック。
 //   SH（影のメモリ）：0=使えない 1=値が入っている 2=解放済み 3=確保したがまだ値がない 4=まだ宣言に来ていない変数（トレースで隠す）
-import { compileC, CErr, tname, size, isLinear, isTree, isMap, isStr, agg } from './cparse.js';
+import { compileC, CErr, SCAN, tname, size, isLinear, isTree, isMap, isStr, agg } from './cparse.js';
 export { CErr, compileC };
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 
 const MEM = 64 << 20, STK = 8 << 20, HEAP0 = 1 << 20;
 let pool = null;
@@ -27,18 +27,23 @@ const hex=(a)=>'0x'+a.toString(16);
 function bad(a,n){
   if(a>=0&&a<4096)fail(a===0?'NULL ポインタの先を読み書きしました（セグメンテーション違反）':'正しくない番地 '+hex(a)+' を読み書きしました（NULL に近い番地です）');
   if(a%n)fail('番地 '+hex(a)+' は '+n+' バイト境界にそろっていません');
-  const s=SH[a];
+  const s=SH[a];if(s&&s!==2&&!SH[a+n-1])part(a,n);
   if(s>=3){warn('値を入れる前の変数・領域を読みました（中身は決まっていません）');return;}
   if(s===2)fail('解放済みのメモリ '+hex(a)+' を使いました（use after free）');
   if(a>=H.MEM-H.STK)fail('スタックの範囲外 '+hex(a)+' を読み書きしました（配列の添字のはみ出しか，終わった関数の変数を指すポインタです）');
   fail('確保していないメモリ '+hex(a)+' を読み書きしました（配列の範囲外かもしれません）');
 }
-const badw=(a,n)=>{if(SH[a]<3||a%n)bad(a,n);};
+const badw=(a,n)=>{if(SH[a]<3||a%n)bad(a,n);if(!SH[a+n-1])part(a,n);};
+const part=(a,n)=>fail('番地 '+hex(a)+' からの '+n+' バイトが，確保した範囲をはみ出しています（malloc の大きさに sizeof を掛け忘れていませんか）');
+// n バイトをまとめて使う前の検査（memset・memcpy・構造体の代入）
+const span=(a,n,w)=>{if(a<4096)bad(a,1);const s=SH[a];if(s===0||s===2)bad(a,1);const u=SH.subarray(a,a+n);if(u.indexOf(0)>=0)fail(w+'が確保した範囲をはみ出しています');if(u.indexOf(2)>=0)fail(w+'が解放済みのメモリを使いました（use after free）');};
+// 文字列リテラルの場所（書きかえは未定義動作）
+const RO=H.ro,GE=H.gend,rom=()=>fail('文字列リテラルは書きかえられません（未定義動作です）。書きかえるなら char s[] = "…" と配列にします');
 const R=(a)=>{if(TRC)RD.push(a);};
-const li1=(a)=>{if(SH[a]!==1)bad(a,1);R(a);return I8[a];},lu1=(a)=>{if(SH[a]!==1)bad(a,1);R(a);return U8[a];},li2=(a)=>{if(SH[a]!==1||a&1)bad(a,2);R(a);return I16[a>>1];},lu2=(a)=>{if(SH[a]!==1||a&1)bad(a,2);R(a);return U16[a>>1];};
-const li4=(a)=>{if(SH[a]!==1||a&3)bad(a,4);R(a);return I32[a>>2];},lu4=(a)=>{if(SH[a]!==1||a&3)bad(a,4);R(a);return U32[a>>2];},li8=(a)=>{if(SH[a]!==1||a&7)bad(a,8);R(a);return B64[a>>3];},lu8=(a)=>{if(SH[a]!==1||a&7)bad(a,8);R(a);return BU64[a>>3];};
-const lf4=(a)=>{if(SH[a]!==1||a&3)bad(a,4);R(a);return F32[a>>2];},lf8=(a)=>{if(SH[a]!==1||a&7)bad(a,8);R(a);return F64[a>>3];},lp=(a)=>{if(SH[a]!==1||a&7)bad(a,8);R(a);return F64[a>>3];};
-const mk=(a,n)=>{if(SH[a]!==1){badw(a,n);SH.fill(1,a,a+n);}else if(a%n)bad(a,n);if(TRC)WR.push(a);};
+const li1=(a)=>{if(SH[a]!==1)bad(a,1);R(a);return I8[a];},lu1=(a)=>{if(SH[a]!==1)bad(a,1);R(a);return U8[a];},li2=(a)=>{if(SH[a]!==1||a&1||!SH[a+1])bad(a,2);R(a);return I16[a>>1];},lu2=(a)=>{if(SH[a]!==1||a&1||!SH[a+1])bad(a,2);R(a);return U16[a>>1];};
+const li4=(a)=>{if(SH[a]!==1||a&3||!SH[a+3])bad(a,4);R(a);return I32[a>>2];},lu4=(a)=>{if(SH[a]!==1||a&3||!SH[a+3])bad(a,4);R(a);return U32[a>>2];},li8=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return B64[a>>3];},lu8=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return BU64[a>>3];};
+const lf4=(a)=>{if(SH[a]!==1||a&3||!SH[a+3])bad(a,4);R(a);return F32[a>>2];},lf8=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return F64[a>>3];},lp=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return F64[a>>3];};
+const mk=(a,n)=>{if(a<GE&&RO[a])rom();if(SH[a]!==1){badw(a,n);SH.fill(1,a,a+n);}else if(a%n)bad(a,n);if(TRC)WR.push(a);};
 const si1=(a,v)=>{mk(a,1);return I8[a]=v;},su1=(a,v)=>{mk(a,1);return U8[a]=v;},si2=(a,v)=>{mk(a,2);return I16[a>>1]=v;},su2=(a,v)=>{mk(a,2);return U16[a>>1]=v;},si4=(a,v)=>{mk(a,4);return I32[a>>2]=v;},su4=(a,v)=>{mk(a,4);return U32[a>>2]=v;};
 const si8=(a,v)=>{mk(a,8);return B64[a>>3]=v;},su8=(a,v)=>{mk(a,8);return BU64[a>>3]=v;},sf4=(a,v)=>{mk(a,4);return F32[a>>2]=v;},sf8=(a,v)=>{mk(a,8);return F64[a>>3]=v;},sp=(a,v)=>{mk(a,8);return F64[a>>3]=v;};
 // 番地・関数・イテレータは F64 で持つ（2^53 までの整数を正確に表せる）
@@ -55,11 +60,17 @@ let TF=0;const tmpf=(n)=>{if(!TF)TF=hal(65536,'cpp');return TF;};
 function tick(){if(N>LIM){LIM=N+2e6;if(N>H.maxOps)throw new RE('計算の回数が上限（'+H.maxOps.toLocaleString('en')+' 回）を超えました（無限ループか，計算量が大きすぎます）','limit');if(H.now()>H.deadline)throw new RE('時間の上限を超えました（無限ループか，計算量が大きすぎます）','limit');}}
 const ov4=(r,l)=>{if(r!==(r|0)&&Number.isFinite(r)){warn('int の計算があふれました（'+r+'）。C では未定義の動作です。long long を使います',l);}return r|0;};
 const mul4=(x,y,l)=>{const r=x*y;if(r>2147483647||r<-2147483648){warn('int の掛け算があふれました（'+x+' × '+y+'）。long long を使います',l);return Math.imul(x,y);}return r|0;};
+const md4=(x,y,l)=>{if(y===-1&&x===-2147483648)warn('INT_MIN % -1 は商があふれるので，C では未定義の動作です',l);return x%y|0;};
+const shl4=(x,y,l)=>{sh(y,l);if(x<0)warn('負の数 '+x+' の左シフトは，C では未定義の動作です',l);else if(y>=0&&y<32&&x*2**y>2147483647)warn('int の左シフトがあふれました（'+x+' << '+y+'）。C では未定義の動作です。unsigned を使います',l);return x<<y;};
+const sh8=(y,l)=>{if(y<0n||y>63n)warn('シフトの幅 '+y+' が型の幅を超えています',l);return y&63n;};
+const shl8=(x,y,l)=>{if(x<0n)warn('負の数 '+x+' の左シフトは，C では未定義の動作です',l);else if(y>=0n&&y<64n&&x<<y>9223372036854775807n)warn('long long の左シフトがあふれました。C では未定義の動作です',l);return x;};
 const ov8=(r,l)=>{const v=BigInt.asIntN(64,r);if(v!==r)warn('long long の計算があふれました',l);return v;};
 const nz=(y,l)=>{if(y==0){L=l;fail('0 で割りました');}return y;};
 const sh=(y,l)=>{if(y<0||y>31)warn('シフトの幅 '+y+' が型の幅を超えています',l);return y;};
-const f2i=(x)=>{if(!(Math.abs(x)<2147483649))warn('小数 '+x+' は int に入りません');return Math.trunc(x)|0;};
-const f2I=(x)=>Number.isFinite(x)?BigInt(Math.trunc(x)):0n;
+const f2u=(x)=>{const t=Math.trunc(x);if(!(t>=0&&t<4294967296))warn('小数 '+x+' は unsigned int に入りません（変換の結果は決まっていません）');return t>>>0;};
+const f2i=(x)=>{const t=Math.trunc(x);if(!(t>=-2147483648&&t<=2147483647))warn('小数 '+x+' は int に入りません');return Math.trunc(x)|0;};
+const f2I=(x,u)=>{const t=Math.trunc(x);if(!(u?t>=0&&t<2**64:t>=-(2**63)&&t<2**63))warn('小数 '+x+' は long long に入りません（変換の結果は決まっていません）');return Number.isFinite(t)?BigInt(t):0n;};
+const ati=(s,l)=>{const m=/^\s*([+-]?\d+)/.exec(s),v=m?Number(m[1]):0;if(v!==(v|0))warn('atoi：'+m[1]+' は int に入りません',l);return v|0;};
 const ix=(i,n,l)=>{if(i<0||i>=n){L=l;fail('配列の添字 '+i+' は範囲外です（要素は '+n+' 個，使えるのは 0〜'+(n-1)+'）');}return i;};
 // ---- 文字列
 const cstr=(a)=>{let s='';if(a<4096)bad(a,1);for(;;a++){if(SH[a]!==1)bad(a,1);const c=U8[a];if(!c)return s;s+=String.fromCharCode(c);if(s.length>1e7)fail('文字列の終わり \\0 が見つかりません');}};
@@ -92,8 +103,9 @@ function del(a,how,l,t){
   hfr(a);
 }
 const tyb=(a,t)=>{const k=BLK.get(a);if(k&&k.ty<0)k.ty=t;return a;};
-const mset=(a,v,n)=>{if(n){if(!SH[a])bad(a,1);if(!SH[a+n-1])fail('memset が確保した範囲をはみ出しています');U8.fill(v,a,a+n);SH.fill(1,a,a+n);N+=n>>2;if(TRC)WR.push(a);}return a;};
-const mcpy=(a,c,n)=>{if(n){if(!SH[a]||!SH[c])bad(SH[a]?c:a,1);if(!SH[a+n-1]||!SH[c+n-1])fail('memcpy が確保した範囲をはみ出しています');U8.copyWithin(a,c,c+n);SH.copyWithin(a,c,c+n);N+=n>>2;if(TRC){WR.push(a);RD.push(c);}}return a;};
+const neg=(n,w)=>{if(n<0)fail(w+' の大きさ '+n+' が正しくありません');};
+const mset=(a,v,n)=>{neg(n,'memset');if(n){if(a<GE&&RO[a])rom();span(a,n,'memset ');U8.fill(v,a,a+n);SH.fill(1,a,a+n);N+=n>>2;if(TRC)WR.push(a);}return a;};
+const mcpy=(a,c,n,mv)=>{neg(n,mv?'memmove':'memcpy');if(n){const w=mv?'memmove ':'memcpy ';if(a<GE&&RO[a])rom();span(a,n,w);span(c,n,w);if(!mv&&a!==c&&a<c+n&&c<a+n)warn('memcpy の写す元と先が重なっています（未定義動作です。memmove を使います）');U8.copyWithin(a,c,c+n);SH.copyWithin(a,c,c+n);N+=n>>2;if(TRC){WR.push(a);RD.push(c);}}return a;};
 const rep=(a,n,s,f)=>{for(let i=0;i<n;i++)f(a+i*s);};
 // ---- 型ごとの値の扱い（TY の番号で）
 const K=TY.map(t=>t.k==='int'?(t.u?'u':'i')+t.s:t.k==='flt'?'f'+t.s:H.agg(t)?'A':'p');
@@ -103,7 +115,10 @@ const raw=(d,s,n)=>{U8.copyWithin(d,s,s+n);SH.copyWithin(d,s,s+n);if(TRC){WR.pus
 const POD=TY.map(t=>H.pod(t)),LIN=TY.map(t=>H.isLinear(t)),TRE=TY.map(t=>H.isTree(t));
 const EL=TY.map(t=>t.of?AT(t.of):-1),FL=TY.map(t=>t.k==='struct'&&t.fields?t.fields.map(f=>[f.off,AT(f.t)]):null),KT=TY.map(t=>H.isTree(t)?AT(t.args[0]):-1),VT=TY.map(t=>H.isMap(t)?AT(t.args[1]):-1),VO=TY.map(t=>H.isMap(t)?t.node.fields[1].off:0);
 function inT(t,a){const y=TY[t];if(LIN[t])z0(a,24);else if(TRE[t]){z0(a,8);}else if(y.k==='arr')for(let i=0;i<y.n;i++)inT(EL[t],a+i*SZ[EL[t]]);else if(FL[t])for(const[o,f]of FL[t]){if(POD[f])continue;inT(f,a+o);}return a;}
+// まとまった値の写し元・写し先の検査（NULL・解放済み・範囲外）
+const okA=(t,a)=>{const s=SH[a];if(s===0||s===2)bad(a,1);const e=SH[a+SZ[t]-1];if(!e)part(a,SZ[t]);};
 function cpT(t,a,c){   // a は未使用の場所
+  okA(t,c);
   if(POD[t]){N+=SZ[t]>>3;raw(a,c,SZ[t]);return a;}
   if(LIN[t]){const e=EL[t],s=SZ[e],n=I32[c+8>>2],src=F64[c>>3]+I32[c+16>>2]*s;z0(a,24);if(n){grow(a,s,n,1);const d=F64[a>>3];if(POD[e])raw(d,src,n*s);else for(let i=0;i<n;i++)cpT(e,d+i*s,src+i*s);I32[a+8>>2]=n;N+=n;}return a;}
   if(TRE[t]){z0(a,8);const m=co(c);if(m)for(const x of nodes(m))mput(t,a,ld(EL[t])(x));return a;}
@@ -118,7 +133,7 @@ function dsT(t,a){
   const y=TY[t];if(y.k==='struct'){const f=DTR[y.id];if(f)FNS[f](a);}
   if(y.k==='arr')for(let i=0;i<y.n;i++)dsT(EL[t],a+i*SZ[EL[t]]);else if(FL[t])for(const[o,f]of FL[t])if(!POD[f]||TY[f].dtor)dsT(f,a+o);
 }
-function asT(t,a,c){if(a===c)return a;if(SH[a]===0||SH[a]===2)bad(a,1);if(POD[t]){raw(a,c,SZ[t]);N+=SZ[t]>>3;return a;}if(SH[a]!==1)return cpT(t,a,c);const tmp=hal(SZ[t],'cpp');cpT(t,tmp,c);dsN(t,a);raw(a,tmp,SZ[t]);hfr(tmp);return a;}
+function asT(t,a,c){okA(t,a);okA(t,c);if(a===c)return a;if(POD[t]){raw(a,c,SZ[t]);N+=SZ[t]>>3;return a;}if(SH[a]!==1)return cpT(t,a,c);const tmp=hal(SZ[t],'cpp');cpT(t,tmp,c);dsN(t,a);raw(a,tmp,SZ[t]);hfr(tmp);return a;}
 function dsN(t,a){if(LIN[t]||TRE[t])dsT(t,a);else{const y=TY[t];if(y.k==='arr')for(let i=0;i<y.n;i++)dsN(EL[t],a+i*SZ[EL[t]]);else if(FL[t])for(const[o,f]of FL[t])if(!POD[f])dsN(f,a+o);}}
 let RA=0;const rt=(t,c,mv)=>{if(!RA)RA=hal(65536,'cpp');if(mv)mvT(t,RA,c);else cpT(t,RA,c);return RA;};const rv=(n,a,c)=>{raw(a,c,n);return a;};
 // 比較（x, y は値。まとまった型は番地）
@@ -144,7 +159,7 @@ const vsh=(t,a,l)=>{chk(a);const n=I32[a+8>>2];if(!n){L=l;fail('空のキュー�
 const vpf=(t,a,v)=>{const s=SZ[EL[t]];if(I32[a+16>>2]>0){I32[a+16>>2]--;I32[a+8>>2]++;put(EL[t],vbe(a,s),v);}else{const c=I32[a+12>>2],n=I32[a+8>>2],nc=Math.max(4,2*c),d=hal(nc*s,'cpp'),h=nc-n-1>>1,o=F64[a>>3];if(o){U8.copyWithin(d+(h+1)*s,o,o+n*s);SH.copyWithin(d+(h+1)*s,o,o+n*s);}put(EL[t],d+h*s,v);if(o)hfr(o);F64[a>>3]=d;I32[a+12>>2]=nc;I32[a+16>>2]=h;I32[a+8>>2]=n+1;}N++;};
 const vrv=(t,a,n)=>{if(n>I32[a+12>>2])grow(a,SZ[EL[t]],n,1);};
 function vrs(t,a,n,v){if(n<0)fail('大きさ '+n+' が正しくありません');const e=EL[t],s=SZ[e];let m=I32[a+8>>2];if(n>m){if(I32[a+16>>2]+n>I32[a+12>>2])grow(a,s,n,1);const d=vbe(a,s);if(v===undefined){z0(d+m*s,(n-m)*s);if(!POD[e])for(let i=m;i<n;i++)H.dflt(e,FNS)(d+i*s);}else if(K[e]==='A')for(let i=m;i<n;i++)cpT(e,d+i*s,v);else{SH.fill(1,d+m*s,d+n*s);for(let i=m;i<n;i++)STO[K[e]](d+i*s,v);}N+=n-m;}else if(!POD[e]){const d=vbe(a,s);for(let i=n;i<m;i++)dsT(e,d+i*s);}I32[a+8>>2]=n;if(TRC)WR.push(a);}
-const cadd=(t,a,v)=>{if(LIN[t])vpu(t,a,v);else if(VT[t]>=0){const k=ld(KT[t])(v);if(!mhas(t,a,k))mput(t,a,v);}else mput(t,a,v);};
+const cadd=(t,a,v)=>{if(LIN[t])vpu(t,a,v);else if(/^multi/.test(TY[t].cls)||!mhas(t,a,VT[t]>=0?ld(KT[t])(v):v))mput(t,a,v);};
 const cran=(t,a,e,x,y)=>{const s=SZ[e];for(;x<y;x+=s)cadd(t,a,ld(e)(x));};
 const crit=(t,a,e,x,y)=>{for(const n of rgN(x,y))cadd(t,a,ld(e)(n));};
 function vin(t,a,q,v){const e=EL[t],s=SZ[e],i=(q-vbe(a,s))/s,n=I32[a+8>>2];const x=K[e]==='A'?cpT(e,hal(s,'cpp'),v):v;if(I32[a+16>>2]+n+1>I32[a+12>>2])grow(a,s,n+1);const d=vbe(a,s);U8.copyWithin(d+(i+1)*s,d+i*s,d+n*s);SH.copyWithin(d+(i+1)*s,d+i*s,d+n*s);SH.fill(3,d+i*s,d+(i+1)*s);put(e,d+i*s,x);I32[a+8>>2]=n+1;N+=n-i;return d+i*s;}
@@ -182,7 +197,8 @@ function*rgC(t,a,s){if(TRE[t]){const m=co(a);if(m)yield*nodes(m).slice();return;
 function srt(t,a,e,lt){const s=SZ[t],n=(e-a)/s;if(n<0)fail('sort の範囲が逆です');const g=ld(t);const cmp=(x,y)=>{N+=2;return lt(x,y)?-1:lt(y,x)?1:0;};if(K[t]!=='A'){const v=[];for(let i=0;i<n;i++)v.push(g(a+i*s));v.sort(cmp);for(let i=0;i<n;i++)STO[K[t]](a+i*s,v[i]);}else{const v=rgA(a,n,s).sort(cmp),buf=U8.slice(a,e);for(let i=0;i<n;i++)U8.set(buf.subarray(v[i]-a,v[i]-a+s),a+i*s);if(TRC)for(let i=0;i<n;i++)WR.push(a+i*s);}}
 const qsc=(f,t)=>{const c=lamf(f);if(K[t]==='A')return(x,y)=>c(x,y)<0;const s=SZ[t],p=hal(s,'cpp'),q=hal(s,'cpp');return(x,y)=>{SH.fill(3,p,p+s);SH.fill(3,q,q+s);STO[K[t]](p,x);STO[K[t]](q,y);return c(p,q)<0;};};
 const rvs=(s,a,e)=>{for(e-=s;a<e;a+=s,e-=s){xch(a,e,s);N+=3;}};const fil=(t,a,e,v)=>{const s=SZ[t];for(;a<e;a+=s){if(K[t]==='A')asT(t,a,v);else STO[K[t]](a,v);N++;}};const iot=(t,a,e,v)=>{for(;a<e;a+=SZ[t]){STO[K[t]](a,SZ[t]===8?v:Number(v));v++;N++;}};
-const acc=(t,a,e,v)=>{for(;a<e;a+=SZ[t]){v+=BigInt(ld(t)(a));N++;}return v;},accf=(t,a,e,v)=>{for(;a<e;a+=SZ[t]){v+=Number(ld(t)(a));N++;}return v;};
+// w：初期値の型の大きさ（符号なしは 0）。C++ の accumulate は，足すたびに初期値の型に直す
+const acc=(t,a,e,v,w,l)=>{for(;a<e;a+=SZ[t]){const x=ld(t)(a);v=K[t][0]==='f'?f2I(Number(v)+x):v+BigInt(x);if(w===4){const z=BigInt.asIntN(32,v);if(z!==v)warn('accumulate の合計が int であふれました（初期値を 0LL にします）',l);v=z;}else if(w)v=ov8(v,l);N++;}return v;},accf=(t,a,e,v)=>{for(;a<e;a+=SZ[t]){v+=Number(ld(t)(a));N++;}return v;};
 const lbd=(t,a,e,v,up,lt)=>{const s=SZ[t];let lo=0,hi=(e-a)/s;while(lo<hi){const m=lo+hi>>1,x=ld(t)(a+m*s);N+=2;if(up?!lt(v,x):lt(x,v))lo=m+1;else hi=m;}return a+lo*s;};
 const bsr=(t,a,e,v)=>{const r=lbd(t,a,e,v,false,ltf(t));return r<e&&!ltf(t)(v,ld(t)(r));};
 const mxe=(t,a,e,mx)=>{let r=a;for(let x=a;x<e;x+=SZ[t]){N++;const p=ld(t)(x),q=ld(t)(r);if(mx?ltf(t)(q,p):ltf(t)(p,q))r=x;}return r;};
@@ -201,7 +217,9 @@ const lamf=(v)=>{if(!v)fail('中身のない関数を呼び出しました');if(
 const W=(s)=>{if(SW>s.length){s=SF.repeat(SW-s.length)+s;}SW=0;OUTN+=s.length;if(OUTN>H.maxOut)throw new RE('出力が多すぎます','limit');OUT.push(s);return s.length;},WE=(s)=>{if(ERR.length<1e5)ERR+=s;return s.length;};
 const fx=(v)=>{FX=v;},prc=(n)=>{PR=n;},stw=(n)=>{SW=n;},stf=(c)=>{SF=String.fromCharCode(c);};
 const inf=(x)=>Number.isNaN(x)?'nan':x===Infinity?'inf':x===-Infinity?'-inf':null;
-const fmg=(x,p,alt)=>{const q=inf(x);if(q)return q;if(x===0)return Object.is(x,-0)?'-0':'0';p=p||1;const e=Number(x.toExponential(Math.min(p-1,100)).split('e')[1]);let s=e<-4||e>=p?x.toExponential(Math.min(p-1,100)):x.toFixed(Math.max(0,Math.min(100,p-1-e)));if(!alt&&/\./.test(s))s=s.replace(/\.?0+(?=e|$)/,'');return s.replace(/e([+-])(\d)$/,'e$10$2');};
+// toExponential も，ちょうど中間の値を 0 から遠い方に丸める。偶数への丸めに直す
+const tex=(x,d)=>{const s=x.toExponential(Math.min(d,100));if(d>40)return s;const m=/^(-?\d)\.?(\d*)(e.*)$/.exec(x.toExponential(100)),g=m[2];if(g[d]!=='5'||/[1-9]/.test(g.slice(d+1)))return s;const q=m[1]+(d?'.'+g.slice(0,d):'');return Number(q.at(-1))%2===0?q+m[3]:s;};
+const fmg=(x,p,alt)=>{const q=inf(x);if(q)return q;if(x===0)return Object.is(x,-0)?'-0':'0';p=p||1;const e=Number(x.toExponential(Math.min(p-1,100)).split('e')[1]);let s=e<-4||e>=p?tex(x,p-1):hfix(x,Math.max(0,Math.min(100,p-1-e)));if(!alt&&/\./.test(s))s=s.replace(/\.?0+(?=e|$)/,'');return s.replace(/e([+-])(\d)$/,'e$10$2');};
 const tfx=(x,p)=>{const q=inf(x);if(q)return q;if(Math.abs(x)>=1e21)return BigInt(x).toString()+(p?'.'+'0'.repeat(p):'');return hfix(x,p);};
 // toFixed は正しい丸め（近い方）だが，ちょうど中間の値は 0 から遠い方に丸める。C は偶数への丸めなので合わせる
 const hfix=(x,p)=>{const s=x.toFixed(Math.min(p,100));if(p>20)return s;const t=x*Math.pow(10,p);if(Math.abs(t)<4503599627370496&&Math.abs(t%1)===0.5&&(t/Math.pow(10,p))===x&&Number.isInteger(t*2)){const f=Math.floor(t),r=f%2===0?f:f+1;if(exactHalf(x,p))return(r===0&&x<0?'-':'')+(r/Math.pow(10,p)).toFixed(p);}return s;};
@@ -211,25 +229,41 @@ function fmt(f,as,l,ts){L=l;const s=cstr(f);let k=0;return s.replace(/%([-+ 0#]*
   if(c==='%')return'%';if(w==='*')w=Number(as[k++]);if(p==='*')p=Number(as[k++]);if(k>=as.length)fail('printf の書式より引数が少なくなっています');const ty=ts&&ts[k];let v=as[k++],r;w=Number(w||0);const P=p===undefined?undefined:Number(p);
   if(ty){if('diuxXoc'.includes(c)){if(ty==='f'){warn('printf の %'+(ln||'')+c+' に小数を渡しています（%f を使います）');v=Math.trunc(v);}else if(ty==='l'&&!ln)warn('printf で long long を表示するには %lld を使います');else if(ty==='i'&&ln==='ll')warn('printf の %ll'+c+' に int を渡しています（%'+c+' を使います）');}else if('fFeEgG'.includes(c)&&ty!=='f'){warn('printf の %'+c+' に整数を渡しています（%d を使います）');v=Number(v);}else if(c==='s'&&ty!=='p')fail('printf の %s に文字列ではないものを渡しました');}
   switch(c){
-    case'd':case'i':{const b=BigInt(v);r=(ln==='ll'||ln==='l'||typeof v==='bigint'?b:BigInt.asIntN(32,b)).toString();if(P!==undefined){const n=r[0]==='-';r=(n?'-':'')+r.replace('-','').padStart(P,'0');}if(r[0]!=='-'){if(fl0.includes('+'))r='+'+r;else if(fl0.includes(' '))r=' '+r;}break;}
-    case'u':r=BigInt.asUintN(ln==='ll'||ln==='l'||ln==='z'?64:32,BigInt(v)).toString();break;
-    case'x':case'X':case'o':r=BigInt.asUintN(ln==='ll'||ln==='l'?64:32,BigInt(v)).toString(c==='o'?8:16);if(c==='X')r=r.toUpperCase();if(P!==undefined)r=r.padStart(P,'0');if(fl0.includes('#')&&v)r=(c==='o'?'0':'0'+c)+r;break;
+    case'd':case'i':{const b=BigInt(v);r=(ln&&ln[0]!=='h'?b:BigInt.asIntN(ln==='hh'?8:ln==='h'?16:32,b)).toString();if(P!==undefined){const n=r[0]==='-';r=(n?'-':'')+r.replace('-','').padStart(P,'0');}if(r[0]!=='-'){if(fl0.includes('+'))r='+'+r;else if(fl0.includes(' '))r=' '+r;}break;}
+    case'u':r=BigInt.asUintN(ln&&ln[0]!=='h'?64:ln==='hh'?8:ln==='h'?16:32,BigInt(v)).toString();break;
+    case'x':case'X':case'o':r=BigInt.asUintN(ln&&ln[0]!=='h'?64:ln==='hh'?8:ln==='h'?16:32,BigInt(v)).toString(c==='o'?8:16);if(c==='X')r=r.toUpperCase();if(P!==undefined)r=r.padStart(P,'0');if(fl0.includes('#')&&v)r=(c==='o'?'0':'0'+c)+r;break;
     case'c':r=String.fromCharCode(Number(v)&255);break;case's':r=cstr(v);if(P!==undefined)r=r.slice(0,P);break;case'p':r=v?hex(Number(v)):'(nil)';break;
-    case'f':case'F':r=tfx(v,P??6);break;case'e':case'E':r=inf(v)||v.toExponential(P??6).replace(/e([+-])(\d)$/,'e$10$2');if(c==='E')r=r.toUpperCase();break;case'g':case'G':r=fmg(v,P??6);break;}
-  if('fFeEgG'.includes(c)&&r[0]!=='-'&&fl0.includes('+'))r='+'+r;
-  if(r.length<w){if(fl0.includes('-'))r=r.padEnd(w);else if(fl0.includes('0')&&!'cs'.includes(c)&&!(P!==undefined&&'diuxX'.includes(c))){const n=/^[+-]/.test(r)?r[0]:'';r=n+r.slice(n.length).padStart(w-n.length,'0');}else r=r.padStart(w);}return r;});}
+    case'f':case'F':r=tfx(v,P??6);break;case'e':case'E':r=inf(v)||tex(v,P??6).replace(/e([+-])(\d)$/,'e$10$2');if(c==='E')r=r.toUpperCase();break;case'g':case'G':r=fmg(v,P??6);break;}
+  if('fFeEgG'.includes(c)&&r[0]!=='-')r=(fl0.includes('+')?'+':fl0.includes(' ')?' ':'')+r;
+  if(r.length<w){if(fl0.includes('-'))r=r.padEnd(w);else if(fl0.includes('0')&&!'cs'.includes(c)&&!(P!==undefined&&'diuxX'.includes(c))){const n=/^[+ -]/.test(r)?r[0]:'';r=n+r.slice(n.length).padStart(w-n.length,'0');}else r=r.padStart(w);}return r;});}
 const spr=(a,s)=>{scp(a,s);return s.length;};
-const wsp=()=>{while(IP<IN.length&&/\s/.test(IN[IP]))IP++;};const cinok=()=>OKIN===1;
-const tok=(re)=>{if(!OKIN)return null;wsp();re.lastIndex=IP;const m=re.exec(IN);if(!m){OKIN=0;return null;}IP+=m[0].length;return m[0];};
-const rdi=()=>{const s=tok(/[+-]?\d+/y);if(s===null)return 0;const v=Number(s);if(v!==(v|0)){warn('入力の '+s+' は int に入りません（long long を使います）');return v>0?2147483647:-2147483648;}return v;},rdI=()=>{const s=tok(/[+-]?\d+/y);return s===null?0n:BigInt(s);},rdf=()=>{const s=tok(/[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/y);return s===null?0:Number(s);},rds=()=>tok(/\S+/y)||'',rdc=()=>{const s=tok(/\S/y);return s===null?0:s.charCodeAt(0)<<24>>24;};
-const gch=()=>IP<IN.length?IN.charCodeAt(IP++):-1;
-const gln=(a)=>{if(IP>=IN.length){OKIN=0;return 0;}let e=IN.indexOf('\n',IP);if(e<0)e=IN.length;sset(a,IN.slice(IP,e).replace(/\r$/,''));IP=e+1;return 1;};
+const wsp=()=>{while(IP<IN.length&&/\s/.test(IN[IP]))IP++;};const cinok=()=>OKIN===1,cinst=()=>OKIN===1||OKIN===2,cineof=()=>IP>=IN.length&&EOFR,cclr=()=>{OKIN=1;EOFR=0;};let EOFR=0;   // OKIN：1=読めた 0=入力の終わり（変数はそのまま） 2=失敗したが値は入れる（0 か型の端の値。C++11 以降）
+
+const tok=(re)=>{if(OKIN!==1)return null;wsp();if(IP>=IN.length){OKIN=0;EOFR=1;return null;}re.lastIndex=IP;const m=re.exec(IN);if(!m){OKIN=2;return null;}IP+=m[0].length;if(IP>=IN.length)EOFR=1;return m[0];};
+const lim=(s,lo,hi)=>{let v=BigInt(s);if(lo===0n&&v<0n&&-v<=hi)v+=hi+1n;if(v<lo||v>hi){warn('入力の '+s+' は変数の型に入りません（読み取りは失敗します。long long などを使います）');OKIN=2;return v<lo?lo:hi;}return v;};
+const rdi=(lo,hi)=>{const s=tok(/[+-]?\d+/y);if(s===null)return 0;const v=Number(s);return v>=lo&&v<=hi?v:Number(lim(s,BigInt(lo),BigInt(hi)));},rdI=(u)=>{const s=tok(/[+-]?\d+/y);return s===null?0n:u?lim(s,0n,18446744073709551615n):lim(s,-9223372036854775808n,9223372036854775807n);},rdf=()=>{const s=tok(/[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/y);return s===null?0:Number(s);},rds=()=>tok(/\S+/y)||'',rdc=()=>{const s=tok(/\S/y);return s===null?0:s.charCodeAt(0)<<24>>24;};
+const gch=()=>IP<IN.length?IN.charCodeAt(IP++):(EOFR=1,-1),pch=()=>IP<IN.length?IN.charCodeAt(IP):(EOFR=1,-1),gcn=()=>{if(OKIN!==1)return 0;const c=gch();if(c<0){OKIN=0;return 0;}return c<<24>>24;},ign=(n,d)=>{while(n-->0&&IP<IN.length)if(IN.charCodeAt(IP++)===d)break;};
+const gln=(a)=>{if(OKIN!==1)return 0;if(IP>=IN.length){OKIN=0;EOFR=1;return 0;}let e=IN.indexOf('\n',IP);if(e<0){e=IN.length;EOFR=1;}sset(a,IN.slice(IP,e).replace(/\r$/,''));IP=e+1;return 1;};
 const fgs=(a,n)=>{if(IP>=IN.length)return 0;let s='';while(s.length<n-1&&IP<IN.length){const c=IN[IP++];s+=c;if(c==='\n')break;}return scp(a,s);};
-function scn(f,as){let k=0,n=0;for(const m of f.matchAll(/%(\*?)(\d*)(lld|llu|ld|lu|lf|hhd|hd|d|i|u|f|c|s|x)|\s+|[^%\s]+/g)){if(/^\s/.test(m[0])){wsp();continue;}if(m[0][0]!=='%'){wsp();if(!IN.startsWith(m[0],IP))return n;IP+=m[0].length;continue;}
-  let v;const c=m[3];if(c==='c'){if(IP>=IN.length)return n||-1;v=IN.charCodeAt(IP++)<<24>>24;}else{wsp();if(IP>=IN.length)return n||-1;OKIN=1;v=c==='s'?rds():c==='lf'||c==='f'?rdf():/ll|^l/.test(c)?rdI():rdi();if(!OKIN){OKIN=1;return n;}if(c==='s'&&m[2])v=v.slice(0,Number(m[2]));}
-  if(m[1])continue;const a=as[k++];if(a===0)bad(0,1);if(c==='c')si1(a,v);else if(c==='s')scp(a,v);else if(c==='lf')sf8(a,v);else if(c==='f')sf4(a,v);else if(/ll|^l/.test(c))si8(a,v);else if(c==='hd')si2(a,v);else if(c==='hhd')si1(a,v);else si4(a,v);n++;}return n;}
+// scanf。書式は1度だけ読んで覚える。返り値は，代入できた個数か EOF（-1）
+const SCF=new Map();
+function scp0(f){const F=[];let i=0;const lit=(s)=>{for(const m of s.matchAll(/\s+|\S/g))F.push(/\s/.test(m[0])?{c:' '}:{c:'=',x:m[0]});};
+  for(const m of f.matchAll(H.scan)){lit(f.slice(i,m.index));i=m.index+m[0].length;const c=m[4][0],w=Number(m[2])||0,h=m[3]||'';let re=null;
+    const q=w?'{1,'+w+'}':'+';if(c==='s')re=new RegExp('\\S'+q,'y');else if(c==='['){const z=m[4].slice(1,-1),n=z[0]==='^';re=new RegExp('['+(n?'^':'')+(n?z.slice(1):z).replace(/[\\\]\[^]/g,'\\$&')+']'+q,'y');}
+    else if('di'.includes(c)||c==='u')re=c==='i'?/[+-]?(0[xX][\da-fA-F]+|\d+)/y:/[+-]?\d+/y;else if(c==='o')re=/[+-]?[0-7]+/y;else if('xX'.includes(c))re=/[+-]?(0[xX])?[\da-fA-F]+/y;else if('feEgG'.includes(c))re=/[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/y;
+    F.push({c,w,no:!!m[1],re,s:{hh:1,h:2,'':4}[h]||8});}
+  lit(f.slice(i));SCF.set(f,F);return F;}
+function scn(f,as){let k=0,n=0,done=0;const eof=()=>(done?n:-1);for(const d of SCF.get(f)||scp0(f)){
+  if(d.c===' '){wsp();continue;}if(d.c==='%')wsp();if(d.c==='='||d.c==='%'){if(IP>=IN.length)return eof();if(IN[IP]!==(d.x||'%'))return n;IP++;continue;}
+  let v;if(d.c==='c'){const w=d.w||1;if(IP+w>IN.length){IP=IN.length;return eof();}v=IN.substr(IP,w);IP+=w;}
+  else{if(d.c!=='[')wsp();if(IP>=IN.length)return eof();let m;if(d.w&&d.c!=='s'&&d.c!=='['){d.re.lastIndex=0;m=d.re.exec(IN.substr(IP,d.w));}else{d.re.lastIndex=IP;m=d.re.exec(IN);}if(!m)return n;v=m[0];IP+=v.length;}
+  done=1;if(d.no)continue;const a=as[k++];if(a===0)bad(0,1);n++;
+  if(d.c==='c'){for(let i=0;i<v.length;i++)su1(a+i,v.charCodeAt(i));}else if(d.c==='s'||d.c==='[')scp(a,v);else if('feEgG'.includes(d.c)){if(d.s===8)sf8(a,Number(v));else sf4(a,Number(v));}
+  else{const g=v[0]==='-',z=v.replace(/^[+-]/,''),hx='xX'.includes(d.c)||(d.c==='i'&&/^0[xX]/.test(z)),oc=d.c==='o'||(d.c==='i'&&/^0[0-7]+$/.test(z));let x=BigInt(hx?'0x'+z.replace(/^0[xX]/,''):oc?'0o'+z:z);if(g)x=-x;const b=BigInt(8*d.s),u=!'di'.includes(d.c),hi=(1n<<(u?b:b-1n))-1n,lo=u?-hi:-hi-1n;if(x>hi||x<lo){warn('入力の '+v+' は変数の型に入りません（long long などを使います）');x=x>hi?hi:lo;}
+    if(d.s===8)si8(a,x);else(d.s===4?si4:d.s===2?si2:si1)(a,Number(x));}}
+  return n;}
 const C=(f)=>(c)=>f(String.fromCharCode(c))?1:0;const isdigit=C(c=>/\d/.test(c)),isalpha=C(c=>/[A-Za-z]/.test(c)),isalnum=C(c=>/[A-Za-z0-9]/.test(c)),isspace=C(c=>/[ \t\n\r\f\v]/.test(c)),isupper=C(c=>/[A-Z]/.test(c)),islower=C(c=>/[a-z]/.test(c)),ispunct=C(c=>/[!-\/:-@\[-\x60{-~]/.test(c)),toupper=(c)=>c>=97&&c<=122?c-32:c,tolower=(c)=>c>=65&&c<=90?c+32:c;
-const sti=(s,l,b8)=>{const m=/^\s*[+-]?\d+/.exec(s);if(!m){L=l;fail('stoi：「'+s+'」は数ではありません');}return b8?BigInt(m[0]):Number(m[0]);};
+const sti=(s,l,b8)=>{const m=/^\s*[+-]?\d+/.exec(s);if(!m){L=l;fail('stoi：「'+s+'」は数ではありません');}if(b8?BigInt.asIntN(64,BigInt(m[0]))!==BigInt(m[0]):Number(m[0])!==(Number(m[0])|0)){L=l;fail((b8?'stoll':'stoi')+'：'+m[0].trim()+' は型に入りません（out_of_range）');}return b8?BigInt(m[0]):Number(m[0]);};
 class Exit extends Error{constructor(c){super('exit');this.code=c;}}const xit=(c)=>{throw new Exit(c);};
 const asr=(c,l)=>{if(!c){L=l;fail('assert の条件が成り立ちません');}};const nort=(n,l)=>{L=l;fail('関数 '+n+' が値を返さずに終わりました（return がありません）');};
 // ---- 不変条件とトレース
@@ -272,7 +306,7 @@ export function execC(P, { stdin = '', trace = false, maxSteps = 3000, maxOps = 
   const keyOf = new Map(P.types.map((t, i) => [t, i]));
   const tid = (t) => { if (keyOf.has(t)) return keyOf.get(t); const n = tname(t) + (t.k === 'struct' ? t.id : ''); let i = P.types.findIndex(x => tname(x) + (x.k === 'struct' ? x.id : '') === n); if (i < 0) { i = -1; } keyOf.set(t, i); return i; };
   const sz = (t) => { try { return size(t); } catch { return 0; } };
-  const H = { pool: buffers(), types: P.types, size: sz, ops: P.ops, eqs: P.eqs, dtors: P.dtors, pqc: Object.fromEntries(P.pqcmps), MEM, STK, HEAP0: Math.max(HEAP0, P.gsize), trace, warns: P.warns.map(x => ({ ...x })), stdin: enc(stdin), now, deadline: now() + timeLimit, maxOps, maxOut, maxSteps, stopAtMax, steps: [], cap, capH,
+  const H = { pool: buffers(), types: P.types, scan: SCAN, gend: P.gsize, ro: P.strs.reduce((m, s) => m.fill(1, s.off, s.off + s.v.length + 1), new Uint8Array(P.gsize)), size: sz, ops: P.ops, eqs: P.eqs, dtors: P.dtors, pqc: Object.fromEntries(P.pqcmps), MEM, STK, HEAP0: Math.max(HEAP0, P.gsize), trace, warns: P.warns.map(x => ({ ...x })), stdin: enc(stdin), now, deadline: now() + timeLimit, maxOps, maxOut, maxSteps, stopAtMax, steps: [], cap, capH,
     agg, isLinear, isTree, isMap, isStr, tid, pod, tname, funcs: P.funcs, gvars: P.gvars, dec, trunc: 0,
     peek: (y, a, m) => (y.s === 1 ? (y.u ? m.U8[a] : m.I8[a]) : y.s === 2 ? (y.u ? m.U16 : m.I16)[a >> 1] : y.s === 4 ? (y.u ? m.U32 : m.I32)[a >> 2] : (y.u ? m.BU64 : m.B64)[a >> 3]),
     dflt: (t, F) => F['D' + t] || (() => {}) };
@@ -280,7 +314,6 @@ export function execC(P, { stdin = '', trace = false, maxSteps = 3000, maxOps = 
   const src = `"use strict";${RT}${trace ? SNAP : ''}\n${P.js}\n${names.map(n => `FNS.${n}=${n};`).join('')}${P.types.map((t, i) => (P.dflt?.[i] ? `FNS.D${i}=${P.dflt[i]};` : '')).join('')}
   H.state=()=>({N,L,live,peakH,minSP,HP,out:OUT.join(''),err:ERR,inv:[...IV.values()],depth:FS.map(f=>f.id),blk:[...BLK.values()].filter(k=>k.kind!=='cpp'&&!k.dead)});
   H.Exit=Exit;H.run=()=>{SH.fill(1,4096,H.gend);GI();return f${P.main}(${Array(P.mainArgs).fill(0).join(',')});};`;
-  H.gend = P.gsize;
   const r = { ok: true, code: 0, warns: H.warns };
   try {
     const go = new Function('H', src); go(H);
