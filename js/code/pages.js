@@ -33,7 +33,7 @@ export async function renderViz(view, arg, ctx) {
 // ---------------------------------------------------------------- 一覧
 const lvName = (l) => C.LEVELS[l];
 function listPage(view) {
-  const st = C.state(), by = new Map(); for (const p of D.problems) { const f = C.fieldByKey(p.f), k = f ? f.subject : 'その他'; if (!by.has(k)) by.set(k, []); by.get(k).push(p); } const n = D.problems.filter(p => codeStatus(st, p.id) === 'good').length;
+  const st = C.state(), by = new Map(); for (const p of D.problems) { const f = C.fieldByKey(p.f), k = p.uses ? '分野をまたぐ応用' : f ? f.subject : 'その他'; if (!by.has(k)) by.set(k, []); by.get(k).push(p); } const n = D.problems.filter(p => codeStatus(st, p.id) === 'good').length;
   view.innerHTML = `<div class="fade-in"><div class="kicker">TURINGA · コード</div><h1>コード</h1><p class="sub">書いて，自動テストで確かめ，中で何が起きているかを1行ずつ見ます。C・C++ はすぐに，Python は初回だけ読み込みのあとに動きます。</p>
     <div class="zk-grid"><a class="zk-card" href="#code=free">${ic('M4 5h16v14H4zM8 10l3 2-3 2M13 15h3')}<b>自由に書く</b><span>好きなプログラムを実行・可視化・計算量の計測</span></a><a class="zk-card" href="#viz">${ic('M4 19V9M9 19V5M14 19v-7M19 19V8')}<b>アルゴリズムの図解</b><span>${D.algos.length}本の動くプログラムとシミュレーター</span></a></div>
     <p class="muted small">解けた問題 ${n} / ${D.problems.length}</p><label class="small cd-flt"><input type="checkbox" id="onlynew"> 解けていない問題だけ</label>
@@ -48,6 +48,11 @@ export function proofLinks(p, label = 'この問題とつながる証明・記�
   const xs = p.proofs.filter(x => C.entryById(x.id)); if (!xs.length) return ''; const L = C.state().log || [];
   return `<section class="cd-link"><h2>${label}</h2><div class="cd-list">${xs.map(x => { const en = C.entryById(x.id), z = L.filter(l => l.p === x.id).at(-1), g = z && ((z.ok ?? z.g >= 3) ? 'full' : 'part'); return withNote(`<button class="cd-row" data-pid="${x.id}"><span><b>${en.th || x.id}</b><small class="muted">${e(x.why)}</small></span><span class="lv lv-${g === 'full' ? 'good' : g ? 'weak' : 'new'}">${g === 'full' ? '解けた' : g ? '要復習' : '未着手'}</span></button>`, x.note); }).join('')}</div></section>`;
 }
+// 応用の問題と，その部品になる問題の行き来
+function partLinks(p) {
+  const st = C.state(), row = (q, why) => `<a class="cd-row" href="#code=${q.id}"><span><b>${e(q.title)}</b><small class="muted">${why}</small></span>${stat(codeStatus(st, q.id))}</a>`, sec = (t, xs) => (xs.length ? `<section class="cd-link"><h2>${t}</h2><div class="cd-list">${xs.join('')}</div></section>` : '');
+  return sec('使う部品（先に解くとよい問題）', (p.uses || []).map(u => row(D.problems.find(q => q.id === u.id), u.why))) + sec('この問題を使う応用', D.problems.filter(q => (q.uses || []).some(u => u.id === p.id)).map(q => row(q, e(q.sum))));
+}
 export const bindProofs = (root) => $$('[data-pid]', root).forEach(b => b.addEventListener('click', () => C.openIds([b.dataset.pid])));
 // 記述問題 pid からたどれる，コードの問題と図解
 export async function linksOf(pid, fetchJSON) { const d = await loadCode(fetchJSON); return { code: d.problems.filter(p => p.proofs.some(x => x.id === pid)).map(p => { const x = p.proofs.find(x => x.id === pid); return { id: p.id, title: p.title, why: x.back || p.sum, note: x.note }; }), viz: d.algos.filter(a => (a.proofs || []).includes(pid)).map(a => ({ href: `#viz=algo/${a.id}`, title: a.title })).concat((d.simLinks || []).filter(s => s.p.includes(pid)).map(s => ({ href: `#viz=sim/${s.id}`, title: s.title }))) }; }
@@ -61,7 +66,7 @@ function problemPage(view, p) {
       <details class="cd-hint"><summary>ヒント（${p.hints.length}段階）</summary><ol>${p.hints.map((h, i) => `<li><details data-h="${i}"><summary>${['方針', '道具', '最初の一手', '細部'][i] || `ヒント${i + 1}`}</summary><div>${h}</div></details></li>`).join('')}</ol></details></div>
       <div class="cd-w" id="wb"></div></div>
     <details class="cd-sol" id="sol"><summary>解説と解答例</summary><div class="cd-solb"></div></details>
-    <div id="plinks">${proofLinks(p)}</div>${prv ? `<a class="btn block" href="#code=${prv.id}">次の問題：${e(prv.title)} ›</a>` : ''}</div>`;
+    <div id="plinks">${proofLinks(p)}</div><div id="parts">${partLinks(p)}</div>${prv ? `<a class="btn block" href="#code=${prv.id}">次の問題：${e(prv.title)} ›</a>` : ''}</div>`;
   C.math(view); bindProofs(view);
   const wb = workbench($('#wb', view), { p, onJudge: (ok, n, total) => { const rv = local(d => !!d[p.id]?.rev); const best = C.state().lrec?.['code/' + p.id]?.best || 0; recordLearn(C.state(), 'code/' + p.id, ok ? (rv && best < 1 ? 0.5 : 1) : 0.4 * n / total); C.save(); $('#cst', view).innerHTML = stat(codeStatus(C.state(), p.id)); if (ok) { C.play('ok'); } } });
   $('#sol', view).addEventListener('toggle', async (x) => {
