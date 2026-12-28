@@ -13,6 +13,7 @@
 | 7 | [自動テストの監査](07-tests-audit.md) |
 | 8 | [改善候補の一覧](08-candidates.md) |
 | 9 | [優先順位つきロードマップ](09-roadmap.md) |
+| 10 | [人が確かめるものの一覧（優先順）](10-review-list.md) |
 | — | [改善の履歴と確認待ち](autonomous-improvement-progress.md) |
 
 ## 確認の種類（混ぜて書かない）
