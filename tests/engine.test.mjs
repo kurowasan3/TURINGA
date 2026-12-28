@@ -14,6 +14,24 @@ for (const src of ['import js', 'import sys\nsys.modules.pop("js", None)\nimport
 { const [r] = await runJob({ lang: 'py', mode: 'trace', src: P('C-026').ref.py, inputs: ['4 2\n1 2 3 4\n'] }); const G = linked(r.steps.at(-3)); ok(G && G.nodes.size >= 4 && layoutLinked(G).list, 'Python の連結リストを図にできる'); ok(callTree(r.steps).n >= 5, 'Python の呼び出し木'); }
 { const p = P('C-018'), [r] = await runJob({ lang: 'cpp', mode: 'trace', src: p.ref.cpp, inputs: [p.samples[0].in] }); const s = r.steps.at(-5), g = graphOf(s, parseDirs(r.dirs)[0]); ok(g && g.nodes.length === 5 && g.edges.length === 6 && g.nodes.some(x => x.dist === '7') && g.nodes.filter(x => x.seen).length === 5, `グラフの読み取り ${JSON.stringify(g?.nodes)}`); const a = arrays(r.steps.at(-5), indexVars(p.ref.cpp)); ok(a.some(x => x.name === 'd'), '配列の読み取り'); }
 { const src = '#include <stdio.h>\nint main(){int a[4]={4,3,2,1};for(int i=0;i<3;i++){int t=a[i];a[i]=a[i+1];a[i+1]=t;}return 0;}', [r] = await runJob({ lang: 'c', mode: 'trace', src }); const all = r.steps.flatMap((s, i) => changes(r.steps[i - 1], s)); ok(all.includes('a[0]：4 → 3') && all.includes('a[1]：3 → 4'), `変化の説明 ${all.slice(0, 8)}`); const m = arrays(r.steps.find(s => s.fr[0].v.some(v => v[0] === 'i' && v[1].v === 1)), indexVars(src)); ok(m[0].marks.get('i') === 1, '添字の変数の位置'); }
+// 前の実行の影響が，次の実行に残らない。[名前, 影響を残そうとするコード, 残っていないと OK と出るコード]
+{ const one = async (src, o = {}) => (await runJob({ lang: 'py', src, ...o }))[0], said = (r) => r.error ? r.error.msg : r.out.trim();
+  for (const [nm, a, b] of [
+    ['モジュールの値', 'import math\nmath.pi = 3', 'import math\nprint("OK" if math.pi > 3.1 else math.pi)'],
+    ['組み込み関数', 'import builtins\nbuiltins.len = lambda x: 42\nbuiltins.zzz = 1', 'import builtins\nprint("OK" if len([]) == 0 and not hasattr(builtins, "zzz") else "NG")'],
+    ['実行に使う部品', 'import json, io, sys\njson.dumps = io.StringIO = None\nsys._getframe(1).f_globals["_run"] = None', 'print("OK")'],
+    ['再帰の上限', 'import sys\nsys.setrecursionlimit(50000)', 'import sys\nprint("OK" if sys.getrecursionlimit() == 1000 else "NG")'],
+    ['作ったファイル', 'import os\nos.makedirs("a/b"); open("a/b/x", "w").write("1"); os.chmod("a", 0); f = open("/dev/zz", "w")\nos.environ["ZZ"] = "1"; os.chdir("/tmp")', 'import os\nprint("OK" if os.listdir(".") == [] and os.getcwd() != "/tmp" and not os.path.exists("/dev/zz") and "ZZ" not in os.environ else "NG")'],
+    ['空にした標準ライブラリ', 'import os\nfor f in os.listdir("/lib"):\n  if f.endswith("zip"): open("/lib/" + f, "wb").close()', 'import csv, statistics\nprint("OK")'],
+  ]) { const x = await one(a), y = await one(b); ok(x.ok && said(y) === 'OK', `Python の状態が残らない：${nm}：${said(x)} → ${said(y)}`); }
+  const rs = await runJob({ lang: 'py', src: 'import math\nprint(math.pi)\nmath.pi = 3', inputs: ['', '', ''] }); ok(rs.length === 3 && rs.every(r => r.out === '3.141592653589793\n'), '同じ採点の中でも，前の入力の影響が残らない');
+  const q = 'import random\nprint(random.random())', [u, v] = [await one(q), await one(q)]; ok(u.ok && u.out !== v.out, '乱数は実行ごとに変わる');
+  // メモリの上限：一度に取っても，少しずつ取っても止まり，次の実行は動く。上限より小さければ使える
+  for (const src of ['a = [0] * 10**9', 'a = bytearray(700 * 10**6)', 'a = []\nwhile True: a.append(bytearray(10**6))']) { const r = await one(src), z = await one('print(1)'); ok(!r.ok && /メモリが足りません/.test(r.error.msg) && z.out === '1\n', `Python のメモリの上限：${said(r)} → ${said(z)}`); }
+  { const r = await one('print(len(bytearray(200 * 10**6)))'); ok(r.out === '200000000\n', `200MB は使える ${said(r)}`); }
+  // 実行環境ごと落ちても，そのプログラムの失敗として伝え，次は新しい環境で動く
+  { const msg = [], l = console.error; console.error = () => {}; const [r] = await runJob({ lang: 'py', src: 'import sys\nsys.setrecursionlimit(10**7)\ndef f(n): return f(n + 1)\nf(0)' }, (m) => msg.push(m)); console.error = l; const z = await one('print(1)'); ok(!r.ok && /スタックオーバーフロー/.test(r.error.msg) && msg.some(m => m.crash) && z.out === '1\n', `深すぎる再帰 ${said(r)} → ${said(z)}`); }
+}
 // 表の矢印：漸化式から別に求めた「読むはずのマス」と，全部の書き込みで一致する（C/C++ と Python）
 { let sd = 7; const I = (a, b) => { sd = (sd * 1103515245 + 12345) % 2147483648; return a + Math.floor(sd / 2147483648 * (b - a + 1)); }, str = (n) => Array.from({ length: n }, () => 'ab'[I(0, 1)]).join('');
   const key = (a) => [...new Set(a.map(x => x.join()))].sort().join(' '), T = {

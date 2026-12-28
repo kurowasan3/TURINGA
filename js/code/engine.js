@@ -2,7 +2,7 @@
 //   lang：c・cpp・py  engine：builtin（内蔵の C/C++ 実行系）・clang（本物の Clang）  mode：run・trace・count・mem
 import { runC, compileC, execC, CErr } from './cruntime.js';
 import { PY } from './pysrc.js';
-export const FILE_VERSION = '0.1.1';
+export const FILE_VERSION = '0.1.2';
 
 const ROOT = new URL('../../vendor/', import.meta.url);
 const isNode = typeof process === 'object' && !!process.versions?.node;
@@ -22,6 +22,32 @@ del _m`);
   if (isNode) return;
   for (const k of NET) for (let o = self; o; o = Object.getPrototypeOf(o)) if (o === self || Object.hasOwn(o, k)) try { Object.defineProperty(o, k, { value: undefined, writable: false, configurable: false }); } catch { delete o[k]; }
 }
+// 前の実行の影響（書きかえたモジュールや組み込み関数・作ったファイル・再帰の上限など）を次に残さないよう，
+// 読み込んだ直後のメモリとファイルを控えておき，2回目からは実行の前に丸ごと戻す。メモリは PY_MEM までしか増やせない（超えると MemoryError）
+export const PY_MEM = 512 * 1024 * 1024;
+function keeper(p) {
+  const M = p._module, FS = p.FS, mem = M.memory, grow = mem.grow.bind(mem); let dirty = false;
+  mem.grow = (n) => { if (mem.buffer.byteLength + Number(n) * 65536 > PY_MEM) throw new RangeError('memory limit'); return grow(n); };
+  const base = new Uint8Array(mem.buffer).slice(), cwd = FS.cwd(), files = new Map(), skip = new Set(['/proc']);
+  const walk = (d, f, open) => { for (const n of FS.readdir(d)) {
+    if (n === '.' || n === '..') continue; const q = d === '/' ? '/' + n : `${d}/${n}`; if (skip.has(q)) continue;
+    const st = FS.lstat(q), dir = FS.isDir(st.mode); if (dir) { if (open && (st.mode & 0o777) !== 0o777) FS.chmod(q, 0o777); walk(q, f, open); } f(q, st, dir);
+  } };
+  walk('/', (q, st, dir) => files.set(q, { dir, mode: st.mode, link: FS.isLink(st.mode), t: +st.mtime, data: dir || !FS.isFile(st.mode) ? null : FS.readFile(q) }));
+  const order = [...files].sort((x, y) => (x[0] < y[0] ? -1 : 1)), fds = new Set(FS.streams.map((s, i) => (s ? i : -1)).filter(i => i >= 0));
+  const same = (a, b) => { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+  return () => {
+    if (!dirty) { dirty = true; return; }
+    FS.streams.forEach((s, i) => { if (s && !fds.has(i)) try { FS.close(s); } catch { FS.streams[i] = null; } });
+    const now = new Set(); walk('/', (q, st, dir) => { const b = files.get(q); if (b && b.dir === dir) now.add(q); else if (dir) FS.rmdir(q); else FS.unlink(q); }, true);
+    for (const [q, b] of order) {
+      if (b.link) continue; const has = now.has(q);
+      if (b.dir) { if (!has) FS.mkdir(q); } else if (b.data) { if (has) FS.chmod(q, 0o666); if (!has || !same(FS.readFile(q), b.data)) FS.writeFile(q, b.data); }   // 時刻は，空にしただけでは変わらないので，中身を比べる
+      if (FS.stat(q).mode !== b.mode) FS.chmod(q, b.mode); if (+FS.stat(q).mtime !== b.t) FS.utime(q, b.t, b.t);
+    }
+    FS.chdir(cwd); const u = new Uint8Array(mem.buffer); u.set(base); if (u.length > base.length) u.fill(0, base.length);
+  };
+}
 export async function loadPy(post = () => {}) {
   if (!py) {
     post({ st: 'Python を読み込んでいます（初回は約13MB）' });
@@ -29,7 +55,7 @@ export async function loadPy(post = () => {}) {
       const { loadPyodide } = await import(new URL('pyodide/pyodide.mjs', ROOT).href);
       const dir = new URL('pyodide/', ROOT);
       const p = await loadPyodide({ indexURL: isNode ? decodeURIComponent(dir.pathname) : dir.href, stdout: () => {}, stderr: () => {} });
-      p.runPython(PY); const api = p.globals.get('_api'); isolate(p); return api;
+      p.runPython(PY); const api = p.globals.get('_api'); isolate(p); const reset = keeper(p); return (s) => { reset(); return api(s); };
     })().catch(e => { py = null; throw e; });
   }
   return py;
@@ -85,7 +111,11 @@ export async function runJob(job, post = () => {}, each = () => {}) {
   const res = []; const add = (r) => { res.push(r); each(res.length - 1, r); };
   if (lang === 'py') {
     const api = await loadPy(post); post({ st: null, start: 1 });
-    for (const s of inputs) { const r = JSON.parse(api(JSON.stringify({ src, stdin: s, mode, ...(opt.maxSteps ? { max_steps: opt.maxSteps } : {}), ...(opt.cap ? { cap: opt.cap } : {}), ...(opt.timeLimit ? { time_limit: opt.timeLimit / 1000 } : {}) }))); add(r); if (r.error?.kind === 'compile') break; }
+    for (const s of inputs) { let r; try { r = JSON.parse(api(JSON.stringify({ src, stdin: s, mode, ...(opt.maxSteps ? { max_steps: opt.maxSteps } : {}), ...(opt.cap ? { cap: opt.cap } : {}), ...(opt.timeLimit ? { time_limit: opt.timeLimit / 1000 } : {}) }))); } catch (e) {   // 実行環境ごと落ちた。この環境はもう使えないので，呼び出し側に捨ててもらう（crash）
+        py = null; const deep = /call stack|recursion/i.test(e?.message); post({ crash: 1 });
+        add({ ...blank, error: { kind: 'runtime', line: 0, msg: deep ? 'スタックオーバーフロー（再帰が深すぎます）' : 'Python が異常終了しました（もう一度実行すると，新しく読み込みます）' } }); return res;
+      }
+      add(r); if (r.error?.kind === 'compile') break; }
     return res;
   }
   if (engine === 'clang') {

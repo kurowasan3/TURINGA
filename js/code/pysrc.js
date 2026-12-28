@@ -214,6 +214,7 @@ def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, ca
     except SyntaxError as e:
         res['ok'] = False; res['error'] = {'kind': 'compile', 'msg': '文法の誤り：' + str(e.msg), 'line': e.lineno or 1, 'col': e.offset}; return res
     out, err = _Out(max_out), _Out(100000)
+    if 'random' in sys.modules: sys.modules['random'].seed()   # 実行のたびに控えたメモリへ戻すので，乱数の種だけは毎回変える
     g = {'__name__': '__main__', '__builtins__': __builtins__, 'is_sorted': lambda a, lo=0, hi=None: all(a[i] <= a[i + 1] for i in range(lo, (len(a) if hi is None else hi) - 1))}
     mod = types.ModuleType('__main__'); mod.__dict__.update(g); g = mod.__dict__
     old = sys.stdin, sys.stdout, sys.stderr, sys.modules.get('__main__')
@@ -283,7 +284,7 @@ def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, ca
     except BaseException as e:
         sys.settrace(None)
         tb = [x for x in traceback.extract_tb(e.__traceback__) if x.filename == _FILE]
-        J = {'IndexError': '添字が範囲外です', 'KeyError': 'その鍵は辞書にありません', 'ZeroDivisionError': '0 で割りました', 'NameError': '名前が定義されていません', 'TypeError': '型が合いません', 'RecursionError': '再帰が深すぎます（上限 1000 段ほど。止まらない再帰かもしれません）', 'ValueError': '値が正しくありません', 'AttributeError': 'その属性はありません', 'EOFError': '入力が足りません（input() が読むものがありません）', 'AssertionError': 'assert の条件が成り立ちません', 'ModuleNotFoundError': 'そのモジュールは使えません（標準ライブラリだけが入っています）', 'UnboundLocalError': '値を入れる前の変数を使いました'}
+        J = {'MemoryError': 'メモリが足りません（使えるのは全部で約500MBまで）', 'IndexError': '添字が範囲外です', 'KeyError': 'その鍵は辞書にありません', 'ZeroDivisionError': '0 で割りました', 'NameError': '名前が定義されていません', 'TypeError': '型が合いません', 'RecursionError': '再帰が深すぎます（上限 1000 段ほど。止まらない再帰かもしれません）', 'ValueError': '値が正しくありません', 'AttributeError': 'その属性はありません', 'EOFError': '入力が足りません（input() が読むものがありません）', 'AssertionError': 'assert の条件が成り立ちません', 'ModuleNotFoundError': 'そのモジュールは使えません（標準ライブラリだけが入っています）', 'UnboundLocalError': '値を入れる前の変数を使いました'}
         n = type(e).__name__
         res['ok'] = False; res['error'] = {'kind': 'runtime', 'msg': J.get(n, '実行時エラー') + '（' + n + (': ' + str(e) if str(e) else '') + '）', 'line': tb[-1].lineno if tb else 0}
         res['where'] = [x.name for x in tb[-8:]]
