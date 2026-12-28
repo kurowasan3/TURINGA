@@ -18,7 +18,7 @@ import { freshState, createStore, audit, repair, makeBackup, readBackup, restore
 import { parseSpec, checkField, fieldHint, fieldUnit, fieldTeX, condTeX, exprTeX } from './answer.js';
 import { ICON, play, setSound, applyTheme, BIRD_SVG, BIRD_NAME, birdMessage } from './ui.js';
 import { renderDrillHome } from './drill.js';
-import { renderCode, renderViz, stopCode, loadCode, linksOf } from './code/pages.js';
+import { renderCode, renderViz, stopCode, loadCode, linksOf, withNote } from './code/pages.js';
 import { codeStatus, STATUS_NAME } from './code/record.js';
 import { CARDS, cardById, problemById, unitById, subjectById } from './content.js';
 import { review, retrievability, dayKey } from './scheduler.js';
@@ -462,8 +462,9 @@ async function mountCodeLinks(pid) {
   const box = $('#lpath'); if (!box) return;
   let k; try { k = await linksOf(pid, fetchJSON); } catch { return; }
   if (!document.body.contains(box) || !(k.code.length || k.viz.length)) return;
-  box.innerHTML = `<div class="panel lr-after fade-in">${k.code.length ? `<div class="label">コードで確かめる</div><div class="cd-list">${k.code.map(x => `<a class="cd-row" href="#code=${x.id}"><span><b>${esc(x.title)}</b><small class="muted">${esc(x.why)}</small></span><span class="lv lv-${codeStatus(state, x.id)}">${STATUS_NAME[codeStatus(state, x.id)]}</span></a>`).join('')}</div>` : ''}
+  box.innerHTML = `<div class="panel lr-after fade-in">${k.code.length ? `<div class="label">コードで確かめる</div><div class="cd-list">${k.code.map(x => withNote(`<a class="cd-row" href="#code=${x.id}"><span><b>${esc(x.title)}</b><small class="muted">${esc(x.why)}</small></span><span class="lv lv-${codeStatus(state, x.id)}">${STATUS_NAME[codeStatus(state, x.id)]}</span></a>`, x.note)).join('')}</div>` : ''}
     ${k.viz.length ? `<div class="label">動きを見る</div><div class="lr-chips">${k.viz.map(x => `<a class="lr-chip" href="${x.href}">${esc(x.title)}</a>`).join('')}</div>` : ''}</div>`;
+  math(box);
 }
 
 // ---------- 解法カード（data/techniques.json）と解法の習熟（mastery.js） ----------

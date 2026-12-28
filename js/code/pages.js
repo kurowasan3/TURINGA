@@ -43,13 +43,14 @@ function listPage(view) {
 const ic = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
 // ---------------------------------------------------------------- 証明・記述問題との結びつき（問題の画面からも使う）
+export const withNote = (row, s) => (s ? `<div class="cd-lk">${row}<p class="cd-nt"><b>前提の違い</b>　${s}</p></div>` : row);   // s は build_code.mjs で作った HTML
 export function proofLinks(p, label = 'この問題とつながる証明・記述') {
   const xs = p.proofs.filter(x => C.entryById(x.id)); if (!xs.length) return ''; const L = C.state().log || [];
-  return `<section class="cd-link"><h2>${label}</h2><div class="cd-list">${xs.map(x => { const en = C.entryById(x.id), z = L.filter(l => l.p === x.id).at(-1), g = z && ((z.ok ?? z.g >= 3) ? 'full' : 'part'); return `<button class="cd-row" data-pid="${x.id}"><span><b>${en.th || x.id}</b><small class="muted">${e(x.why)}</small></span><span class="lv lv-${g === 'full' ? 'good' : g ? 'weak' : 'new'}">${g === 'full' ? '解けた' : g ? '要復習' : '未着手'}</span></button>`; }).join('')}</div></section>`;
+  return `<section class="cd-link"><h2>${label}</h2><div class="cd-list">${xs.map(x => { const en = C.entryById(x.id), z = L.filter(l => l.p === x.id).at(-1), g = z && ((z.ok ?? z.g >= 3) ? 'full' : 'part'); return withNote(`<button class="cd-row" data-pid="${x.id}"><span><b>${en.th || x.id}</b><small class="muted">${e(x.why)}</small></span><span class="lv lv-${g === 'full' ? 'good' : g ? 'weak' : 'new'}">${g === 'full' ? '解けた' : g ? '要復習' : '未着手'}</span></button>`, x.note); }).join('')}</div></section>`;
 }
 export const bindProofs = (root) => $$('[data-pid]', root).forEach(b => b.addEventListener('click', () => C.openIds([b.dataset.pid])));
 // 記述問題 pid からたどれる，コードの問題と図解
-export async function linksOf(pid, fetchJSON) { const d = await loadCode(fetchJSON); return { code: d.problems.filter(p => p.proofs.some(x => x.id === pid)).map(p => ({ id: p.id, title: p.title, why: p.proofs.find(x => x.id === pid).back || p.sum })), viz: d.algos.filter(a => (a.proofs || []).includes(pid)).map(a => ({ href: `#viz=algo/${a.id}`, title: a.title })).concat((d.simLinks || []).filter(s => s.p.includes(pid)).map(s => ({ href: `#viz=sim/${s.id}`, title: s.title }))) }; }
+export async function linksOf(pid, fetchJSON) { const d = await loadCode(fetchJSON); return { code: d.problems.filter(p => p.proofs.some(x => x.id === pid)).map(p => { const x = p.proofs.find(x => x.id === pid); return { id: p.id, title: p.title, why: x.back || p.sum, note: x.note }; }), viz: d.algos.filter(a => (a.proofs || []).includes(pid)).map(a => ({ href: `#viz=algo/${a.id}`, title: a.title })).concat((d.simLinks || []).filter(s => s.p.includes(pid)).map(s => ({ href: `#viz=sim/${s.id}`, title: s.title }))) }; }
 
 // ---------------------------------------------------------------- 問題
 function problemPage(view, p) {
