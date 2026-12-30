@@ -18,7 +18,7 @@
    {
     "id": "main",
     "kind": "main",
-    "tex": "(1) $10\\times16=\\boldsymbol{160}$。(2) $7\\times23=161=160+1$ より $\\boldsymbol{23}$。(3) $88^2=7744\\equiv77$，$88^4\\equiv77^2=5929\\equiv132\\pmod{187}$。$88^7\\equiv132\\cdot77\\cdot88$。$132\\cdot77=10164\\equiv66$，$66\\cdot88=5808\\equiv\\boldsymbol{11}$。(4) $p,q$ が分かれば $\\varphi(n)$ も $d$ もすぐ計算できる。素因数分解を速く行う（量子計算機でない）方法は知られていない。"
+    "tex": "(1) $10\\times16=\\boldsymbol{160}$。(2) $7\\times23=161=160+1$ より $\\boldsymbol{23}$。(3) $88^2=7744\\equiv77$，$88^4\\equiv77^2=5929\\equiv132\\pmod{187}$。$88^7\\equiv132\\cdot77\\cdot88$。$132\\cdot77=10164\\equiv66$，$66\\cdot88=5808\\equiv\\boldsymbol{11}$。(4) $p,q$ が分かれば $\\varphi(n)$ も $d$ もすぐ計算できる。素因数分解を多項式時間で行う（量子計算機でない）方法は知られていない。"
    }
   ],
   "idea": {
