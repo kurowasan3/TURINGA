@@ -9,6 +9,7 @@ body[data-tab="code"] .view, body[data-tab="viz"] .view { max-width: 1180px; }
 /* 一覧・リンク */
 .cd-list { display: grid; gap: 6px; } @media (min-width: 900px) { .cd-list { grid-template-columns: 1fr 1fr; } }
 .cd-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); text-align: left; text-decoration: none; }
+.cd-nt { margin: 6px 2px 4px; padding: 2px 0 2px 10px; border-left: 3px solid var(--line); font-size: .86rem; line-height: 1.75; } .cd-nt b { font-weight: 700; }
 .cd-row small { display: block; line-height: 1.5; } .cd-row .lv { flex: none; } .cd-flt { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
 .cd-meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; } .cd-link { margin-top: 18px; }
 .cd-pg { display: grid; grid-template-columns: minmax(110px, 190px) 1fr auto; gap: 10px; align-items: center; padding: 5px 0; font-size: 14px; } .cd-pg .bar { margin: 0; }
