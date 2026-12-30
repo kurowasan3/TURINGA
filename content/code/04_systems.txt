@@ -881,3 +881,197 @@ out = sorted(''.join(sorted(k)) for k in keys)
 print(len(out))
 for t in out:
     print(t)
+@@ C-046 | NW-02 | 1 | TCP の輻輳ウィンドウを追う | スロースタート・輻輳回避・2種類の損失を，往復ごとに計算する | O(n) | cwnd | 9 | 16,64,256,1024,4096 | NW-02-002:のこぎり状の変化から平均の大きさと損失率の関係を導く:手で追ったウィンドウの変化を，長い通信で計算する
+## q
+TCP Reno を単純にした規則で，輻輳ウィンドウ $w$（セグメント数）を追う。はじめは $w=1$，しきい値は $s$ とする。各往復で $w$ 個を送り，その結果によって次の往復の値を決める。
+`A`（全部届いた）：$w<s$ なら $w$ を $\min(2w,s)$ に，そうでなければ $w+1$ にする。
+`D`（3つの重複 ACK で損失を見つけた）：$s$ を $\max(\lfloor w/2\rfloor,2)$ にし，$w$ もその値にする。
+`T`（時間切れで損失を見つけた）：$s$ を $\max(\lfloor w/2\rfloor,2)$ にし，$w$ を 1 にする。
+各往復の $w$ と，送った個数の合計を求めよ。
+## in
+1行目に $n\ s$。2行目に，各往復の結果を並べた $n$ 文字の文字列。$1\le n\le5000$，$2\le s\le1000$。
+## out
+1行目に各往復の $w$ を空白区切りで。2行目に合計。
+## sample
+12 16
+AAAAAAAADAAA
+## sample
+10 8
+AAAATAAAAA
+## edge
+1 2
+T
+---
+6 2
+DDDAAA
+---
+8 5
+AAAADAAA
+---
+7 64
+AAATAAA
+---
+9 3
+TTAAAAAAA
+## hints
+$w$ を記録してから，その往復の結果で $w$ と $s$ を変えます。
+損失のときは，先に新しい $s$ を今の $w$ から計算します。$w$ を先に変えると，まちがえます。
+スロースタートで2倍にするとき，しきい値を飛びこえないようにします。
+## exp
+1往復ごとに決まった計算をするだけなので $O(n)$ です。スロースタートは $\log_2 s$ 往復ほどでしきい値に届き，そのあとは1往復に1つずつ増えます。
+重複 ACK が届くのは，後のセグメントが届いている証拠なので，半分にするだけで続けます。時間切れは何も届いていないかもしれないので，1 からやり直します。
+合計は最大で $n$ の2乗くらいになるので，$n\le5000$ なら32ビットに収まりますが，C++ では `long long` にしておくと安心です。本物の TCP は，$w$ ではなく確認待ちの量からしきい値を決めるなど，もっと細かい規則があります。
+## cpp
+#include <iostream>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n, s;
+    string r;
+    cin >> n >> s >> r;
+    int w = 1;
+    long long sum = 0;
+    for (int i = 0; i < n; i++) {
+        cout << w << (i + 1 < n ? " " : "\n");
+        sum += w;
+        if (r[i] == 'A') {
+            if (w < s) w = min(2 * w, s);
+            else w++;
+        } else {
+            s = max(w / 2, 2);
+            if (r[i] == 'D') w = s;
+            else w = 1;
+        }
+        //@inv w >= 1 && s >= 2
+    }
+    cout << sum << "\n";
+    return 0;
+}
+## py
+n, s = map(int, input().split())
+r = input()
+w = 1
+ws = []
+for c in r:
+    ws.append(w)
+    if c == 'A':
+        w = min(2 * w, s) if w < s else w + 1
+    else:
+        s = max(w // 2, 2)
+        w = s if c == 'D' else 1
+print(*ws)
+print(sum(ws))
+@@ C-047 | NW-02 | 3 | Go-Back-N の再送 | パケットの損失とタイマーを，時刻を進めながら再現する | O(終わる時刻) | gbn | 7 | 16,32,64,128,256 | NW-02-001:往復の時間とウィンドウから利用率を求める:損失があるときに，送り直しで利用率が下がる様子を数える
+## q
+Go-Back-N で，番号 $0,1,\dots,n-1$ のパケットを送る。時刻は $0,1,2,\dots$ と進み，1つの時刻に高々1つを送り始められる。失われなかったパケットの確認応答は，送り始めてからちょうど $r$ 後に送信側へ届く（確認応答は失われない）。受信側は，次に待っている番号のパケットだけを受け取り，それ以外は捨てる。どちらの場合も，次に待っている番号を確認応答で返す。
+送信側は，確認できていない最初の番号 $b$，次に送る番号 $x$（どちらもはじめは 0）と，タイマーを1つ持ち，各時刻に次の順で動く。
+1. 確認応答が届き，その番号が $b$ より大きければ，$b$ をその番号にし，タイマーを今の時刻から計り直す。$b=n$ になったら，この時刻で終わる。
+2. $b<x$ で，タイマーを計り始めてから $T$ 以上たっていれば，$x$ を $b$ に戻す（時間切れ）。
+3. $x<n$ かつ $x<b+W$ なら，番号 $x$ を送り始め，$x$ を1増やす。送ったのが番号 $b$ なら，タイマーを今の時刻から計り直す。
+送り始めた回数の合計と，終わる時刻を求めよ。
+## in
+1行目に $n\ W\ r\ T\ k$。2行目に，失われるのが何回めの送信か（1から数える）を小さい順に $k$ 個。送信の回数がそこまで届かないものは無視する。$1\le n\le1000$，$1\le W\le100$，$1\le r\le100$，$r\le T\le200$，$0\le k\le100$。
+## out
+送り始めた回数の合計と，終わる時刻を空白区切りで。
+## sample
+8 4 7 9 1
+3
+## sample
+4 1 7 9 0
+## edge
+1 1 1 1 0
+---
+1 3 2 5 2
+1 2
+---
+5 5 3 3 1
+5
+---
+6 3 4 4 2
+1 4
+---
+10 7 7 7 0
+---
+6 4 5 8 3
+2 6 7
+## hints
+時刻 $t$ に届く確認応答は，時刻 $t-r$ に送ったものだけです。何をいつ送ったか，失われたかを，送った順に記録しておきます。
+パケットが届く順と，確認応答が届く順は同じです。だから，受信側の「次に待つ番号」は，確認応答が届くときに進めても結果は変わりません。
+時間切れのときは，1つだけでなく，$b$ から先をすべて送り直します。
+同じ時刻の中の順番（確認応答 → 時間切れ → 送信）を守ります。
+## exp
+時刻を1ずつ進め，各時刻の仕事は定数回なので，手間は終わる時刻に比例します。
+損失がなければ，$W\ge r$ のとき休まず送れて，終わる時刻は $n-1+r$ です。$W=1$ なら，1つごとに $r$ かかって $nr$ です。
+1つ失うと，後に届いたものも捨てられるので，時間切れまでに送った分がすべて無駄になります。Selective Repeat は，届いたものを取っておくことで，送り直しを失った分だけにします。その代わり，受信側にも窓が要り，番号の種類は窓の2倍以上要ります。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n, W, r, T, k;
+    cin >> n >> W >> r >> T >> k;
+    vector<int> lost(k);
+    for (int i = 0; i < k; i++) cin >> lost[i];
+    vector<int> num, at, ok;
+    int b = 0, x = 0, want = 0, timer = 0, li = 0;
+    size_t head = 0;
+    for (int t = 0;; t++) {
+        if (head < num.size() && at[head] + r == t) {
+            if (ok[head]) {
+                if (num[head] == want) want++;
+                if (want > b) {
+                    b = want;
+                    timer = t;
+                }
+            }
+            head++;
+        }
+        if (b == n) {
+            cout << num.size() << " " << t << "\n";
+            return 0;
+        }
+        if (b < x && t - timer >= T) x = b;
+        if (x < n && x < b + W) {
+            int c = (int)num.size() + 1;
+            bool bad = li < k && lost[li] == c;
+            if (bad) li++;
+            num.push_back(x);
+            at.push_back(t);
+            ok.push_back(bad ? 0 : 1);
+            if (x == b) timer = t;
+            x++;
+        }
+        //@inv b <= x && x <= b + W
+    }
+}
+## py
+import sys
+data = list(map(int, sys.stdin.read().split()))
+n, W, r, T, k = data[:5]
+lost = set(data[5:5 + k])
+sent = {}
+b = x = want = timer = count = t = 0
+while True:
+    if t - r in sent:
+        num, good = sent.pop(t - r)
+        if good:
+            if num == want:
+                want += 1
+            if want > b:
+                b = want
+                timer = t
+    if b == n:
+        break
+    if b < x and t - timer >= T:
+        x = b
+    if x < n and x < b + W:
+        count += 1
+        sent[t] = (x, count not in lost)
+        if x == b:
+            timer = t
+        x += 1
+    t += 1
+print(count, t)

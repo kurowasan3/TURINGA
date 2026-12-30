@@ -17,6 +17,8 @@ const G = {
   // スケジュール：n 個の操作。半分は，1つずつ行った順から衝突しない隣どうしを入れ替えて作る（必ず直列化できる）
   sched: (n, R) => { const k = Math.max(2, Math.min(50, Math.ceil(n / 4))), m = Math.max(2, k), c = () => (R(0, 1) ? 'r' : 'w'); let o = A(n, () => [R(1, k), c(), R(1, m)]);
     if (R(0, 1)) { const p = shuffle(A(k, i => i), R); o.sort((a, b) => p[a[0] - 1] - p[b[0] - 1]); for (let z = 0; z < 6 * n; z++) { const i = R(0, n - 2), x = o[i], y = o[i + 1]; if (y && x[0] !== y[0] && (x[2] !== y[2] || x[1] === 'r' && y[1] === 'r')) { o[i] = y; o[i + 1] = x; } } } return [[k, n], ...o]; },
+  cwnd: (n, R) => [[n, R(2, 40)], A(n, () => (R(1, 9) > 1 ? 'A' : R(0, 1) ? 'D' : 'T')).join('')],
+  gbn: (n, R) => { const r = R(1, 12), k = R(0, Math.ceil(n / 4)), s = new Set(); while (s.size < k) s.add(R(1, 2 * n)); return [[n, R(1, 8), r, r + R(0, 8), k], [...s].sort((a, b) => a - b)]; },
   fd: (n, R) => { const L = (q) => { let s = ''; for (let i = 0; i < n; i++) if (R(1, n) <= q) s += String.fromCharCode(65 + i); return s || String.fromCharCode(65 + R(0, n - 1)); }; return [[n, n], ...A(n, () => [L(2), L(1)])]; },
   sat2: (n, R) => { const m = R(n, 2 * n), L = () => R(1, n) * (R(0, 1) ? 1 : -1); return [[n, m], ...A(m, () => [L(), L()])]; },
 };
