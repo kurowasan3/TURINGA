@@ -313,3 +313,13 @@ double v[]={4.98185e-10,4.98184714290182e-20,5e-10,1e-10,1.5e20,1e100,2.5e-100,1
 double v[]={4.98185e-10,5e-10,1.5e20,1e100,2.5e-100,12345678901.0,-7.25e30,0,100,1200.5}; for(int i=0;i<10;i++)printf("%g %G %e %E %.3g %.15g %.0e|",v[i],v[i],v[i],v[i],v[i],v[i],v[i]); printf("\n%12g|%-12g|%012g|%+g\n",v[0],v[0],v[0],v[0]);
 === altform|c
 double v[]={5e-10,1e10,0,100,1.5,-2,123456789.0}; for(int i=0;i<7;i++)printf("%#g %#G %#.3g %#.1g %#.0f %#.0e %#.2f|",v[i],v[i],v[i],v[i],v[i],v[i],v[i]); puts("");
+=== negzero|c
+double z=-0.0; printf("%f %.0f %.2f %+.2f %e %.0e %g %G %010.3f|%8.2f|\n",z,z,z,z,z,z,z,z,z,z); printf("%.2f %.0f %.1f %e\n",-0.001,-0.4,-0.04,-1e-9);
+=== negzero_cout|cpp
+cout<<-0.0<<" "<<fixed<<-0.0<<" "<<setprecision(2)<<-0.0<<" "<<-0.001<<" "<<setprecision(0)<<-0.4<<"\n";
+=== padprefix|c
+printf("[%#08x][%#010X][%#-8x][%#8x][%#08o][%08x][%#x]\n",42,42,42,42,42,42,0); double i=1.0/0.0; printf("[%08.3f][%08g][%-8f][%+08e]\n",i,-i,i,i);
+=== zeroprec|c
+printf("[%.0d][%+.0d][%.0d][%5.0d][%.0x][%.0u][%#.0o]\n",0,0,7,0,0,0,0);
+=== longdouble|c
+long double z=1.5L; printf("%Lf %.2Lf %Lg %.3Le %d\n",z,z,z,z,7);
