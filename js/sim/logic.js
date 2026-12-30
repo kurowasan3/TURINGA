@@ -1,6 +1,6 @@
 // 論理回路：式で書いた回路（ネットリスト）の読み取り・1段ずつの伝わり方・真理値表・簡単化（クワイン・マクラスキー法）
 //   例： S = A ^ B     C = A & B     Q = DFF(D)     Y = MUX(S, A, B)（S=0 で A、1 で B）
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 const FN = { AND: (a) => +a.every(Boolean), OR: (a) => +a.some(Boolean), XOR: (a) => a.reduce((x, y) => x ^ y, 0), NOT: (a) => +!a[0], NAND: (a) => +!a.every(Boolean), NOR: (a) => +!a.some(Boolean), XNOR: (a) => +!a.reduce((x, y) => x ^ y, 0), MUX: (a) => (a[0] ? a[2] : a[1]), BUF: (a) => a[0] };
 export function parseNet(text) {
   const gates = [], defs = new Set(), used = new Set(), outs = []; let k = 0;
@@ -22,16 +22,31 @@ export function stepGates(net, v) { const nx = net.gates.filter(g => g.type !== 
 export function settle(net, v, max = 200) { let n = 0; while (n < max) { if (!stepGates(net, v).length) return n; n++; } return -1; }   // -1：落ち着かない（発振）
 export function tick(net, v) { const q = net.gates.filter(g => g.type === 'DFF').map(g => [g.out, v[g.ins[0]]]); q.forEach(([o, x]) => { v[o] = x; }); return settle(net, v); }
 export function truthTable(net, outs = net.outputs) { const n = net.inputs.length; if (n > 10) throw new Error('入力が多すぎます'); return Array.from({ length: 2 ** n }, (_, i) => { const v = initState(net); net.inputs.forEach((x, j) => { v[x] = i >> (n - 1 - j) & 1; }); settle(net, v); return { in: net.inputs.map(x => v[x]), out: outs.map(o => v[o]) }; }); }
-// 簡単化：n 変数，1 になる番号の並び → 積和形の項 [{ v, m }]（m のビットは「その変数は出てこない」）
+// 項の選び方：貪欲に選んだものから始め，枝刈りしながら，項の数・文字の数の順に最小のものを探す。limit 回調べて終わらなければ，見つけた中でいちばん良いものを返す（exact: false）
+export function cover(P, rest, cov, lits, limit = 20000) {
+  const w = P.map(t => 1000 + lits(t)), by = rest.map(o => P.flatMap((t, i) => (cov(t, o) ? [i] : [])).sort((a, b) => w[a] - w[b])), of = P.map((_, i) => rest.flatMap((o, k) => (by[k].includes(i) ? [k] : [])));
+  const hit = new Array(rest.length).fill(0), cur = []; let best = null, bw = Infinity, left = limit;
+  { const un = new Set(rest.keys()), g = []; while (un.size) { let b = 0, bc = -1; P.forEach((_, i) => { const c = of[i].filter(k => un.has(k)).length; if (c > bc || c === bc && w[i] < w[b]) { b = i; bc = c; } }); g.push(b); of[b].forEach(k => un.delete(k)); } best = g; bw = g.reduce((s, i) => s + w[i], 0); }
+  const go = (cost) => {
+    if (left-- <= 0) return; let pick = -1, low = 0; const seen = new Set();
+    // 下からの見積もり：同じ項では消せない番号どうしには，別々の項が要る
+    const open = [...rest.keys()].filter(k => !hit[k]).sort((a, b) => by[a].length - by[b].length); if (!open.length) { if (cost < bw) { bw = cost; best = cur.slice(); } return; }
+    pick = open[0]; for (const k of open) if (!by[k].some(i => seen.has(i))) { low += w[by[k][0]]; by[k].forEach(i => seen.add(i)); }
+    if (cost + low >= bw) return;
+    for (const i of by[pick]) { cur.push(i); of[i].forEach(k => hit[k]++); go(cost + w[i]); of[i].forEach(k => hit[k]--); cur.pop(); }
+  };
+  go(0); return { best: best.map(i => P[i]), exact: left >= 0 };
+}
+// 簡単化：n 変数，1 になる番号の並び → 積和形の項 [{ v, m }]（m のビットは「その変数は出てこない」）。exact：最小だと確かめられたか
 export function minimize(n, ones, dc = []) {
-  if (!ones.length) return []; if (ones.length + dc.length === 2 ** n && ones.length) return [{ v: 0, m: 2 ** n - 1 }];
+  if (!ones.length) return Object.assign([], { exact: true }); if (ones.length + dc.length === 2 ** n && ones.length) return Object.assign([{ v: 0, m: 2 ** n - 1 }], { exact: true });
   let cur = new Map([...ones, ...dc].map(v => [v + ',0', { v, m: 0 }])); const pri = [];
   while (cur.size) { const nx = new Map(), used = new Set(), a = [...cur.entries()]; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) { const [x, y] = [a[i][1], a[j][1]]; if (x.m !== y.m) continue; const d = x.v ^ y.v; if (d && !(d & (d - 1))) { used.add(a[i][0]); used.add(a[j][0]); const z = { v: x.v & ~d, m: x.m | d }; nx.set(z.v + ',' + z.m, z); } } for (const [k, x] of a) if (!used.has(k)) pri.push(x); cur = nx; }
   const cov = (t, o) => (o & ~t.m) === (t.v & ~t.m); const lits = (t) => n - [...t.m.toString(2)].filter(c => c === '1').length;
-  // 必須の項を取り，残りは組合せを小さい順に調べる（多いときは貪欲に）
-  const sol = []; let rest = ones.slice(); for (const o of ones) { const c = pri.filter(t => cov(t, o)); if (c.length === 1 && !sol.includes(c[0])) sol.push(c[0]); } rest = rest.filter(o => !sol.some(t => cov(t, o))); const P = pri.filter(t => !sol.includes(t) && rest.some(o => cov(t, o)));
-  if (rest.length) { let best = null; if (P.length <= 16) { for (let s = 1; s < 2 ** P.length; s++) { const ts = P.filter((_, i) => s >> i & 1); if (best && ts.length > best.length) continue; if (!rest.every(o => ts.some(t => cov(t, o)))) continue; const c = ts.reduce((q, t) => q + lits(t), 0); if (!best || ts.length < best.length || c < best.c) { best = ts; best.c = c; } } } else { best = []; let r = rest; while (r.length) { const t = P.slice().sort((x, y) => r.filter(o => cov(y, o)).length - r.filter(o => cov(x, o)).length || lits(x) - lits(y))[0]; best.push(t); r = r.filter(o => !cov(t, o)); } } sol.push(...best); }
-  return sol.map(t => ({ v: t.v, m: t.m }));
+  // 必須の項を取り，残りは組合せを調べる（17項以上なら枝刈りつき。調べきれなければ exact が false）
+  const sol = []; let exact = true, rest = ones.slice(); for (const o of ones) { const c = pri.filter(t => cov(t, o)); if (c.length === 1 && !sol.includes(c[0])) sol.push(c[0]); } rest = rest.filter(o => !sol.some(t => cov(t, o))); const P = pri.filter(t => !sol.includes(t) && rest.some(o => cov(t, o)));
+  if (rest.length) { let best = null; if (P.length <= 16) { for (let s = 1; s < 2 ** P.length; s++) { const ts = P.filter((_, i) => s >> i & 1); if (best && ts.length > best.length) continue; if (!rest.every(o => ts.some(t => cov(t, o)))) continue; const c = ts.reduce((q, t) => q + lits(t), 0); if (!best || ts.length < best.length || c < best.c) { best = ts; best.c = c; } } } else { const z = cover(P, rest, cov, lits); best = z.best; exact = z.exact; } sol.push(...best); }
+  return Object.assign(sol.map(t => ({ v: t.v, m: t.m })), { exact });
 }
 export const termText = (t, names) => names.map((x, i) => { const b = 1 << (names.length - 1 - i); return t.m & b ? '' : t.v & b ? x : `!${x}`; }).filter(Boolean).join(' & ') || '1';
 // 配置：入力からのいちばん長い道のりで列を決める（戻りの線は除く）
