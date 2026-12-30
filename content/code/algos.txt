@@ -45,7 +45,7 @@ int main(void) {
     printf("\n");
     return 0;
 }
-$$ heapsort | 整列 | ヒープソート | 最大ヒープの先頭を後ろへ送る | O(n log n) | O(1) | g=ints:8 | code=C-027 | proofs=DS-02-002
+$$ heapsort | 整列 | ヒープソート | 最大ヒープの先頭を後ろへ送る | O(n log n) | O(1) | g=ints:8 | code=C-027 | proofs=DS-02-002,DS-02-001
 4 10 3 5 1 8 7
 配列をそのまま木として描いています（番号 i の子は 2i+1 と 2i+2）。前半でヒープを作り，後半で最大値を1つずつ末尾へ移します。
 #include <stdio.h>
@@ -270,7 +270,7 @@ int main(void) {
     free(v.data);
     return 0;
 }
-$$ pointers | データ構造とメモリ | ポインタと値渡し | 番地を渡すと，呼び出し元の変数を変えられる | O(1) | O(1) | tab=mem | code=C-026 | proofs=PR-01-001,PR-01-003
+$$ pointers | データ構造とメモリ | ポインタと値渡し | 番地を渡すと，呼び出し元の変数を変えられる | O(1) | O(1) | tab=mem | code=C-026 | proofs=PR-01-001,PR-01-003,PL-01-002
 3 5
 `wrong` は写しを入れ替えるだけで，`right` は番地の先を入れ替えます。矢印がどこを指すかを見てください。
 #include <stdio.h>
