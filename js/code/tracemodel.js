@@ -1,5 +1,5 @@
 // トレース（1行ごとの書き写し）から，図に描くもの（配列・行列・木・グラフ・呼び出し木・変化）を取り出す。画面を持たない
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 
 export const isArr = (v) => v && v.k === 'arr';
 export const scalar = (v) => v && v.k === undefined && v.p === undefined && !v.u && !v.fnv;
@@ -74,16 +74,47 @@ export function arrays(st, iv, { hide = new Set() } = {}) {
 
 // 表のマスを1つ書いたとき，その値を計算するために，同じ表のどのマスを読んだか。実行中の読み書きの記録だけから求める（推測はしない）
 //   C/C++：rd・wr は番地（for の i++ が同じ手に入るときは，それより前の分が r1・w1）。Python：rc・wc は「リストの ID:添字」か「フレーム/変数の名前」。間に変数をはさむときは，その変数に書いた手までさかのぼる
-//   どのマスが選ばれたか（max・min の結果）は分からないので，読んだマスをすべて返す
+//   from：読んだマスのすべて。sel：そのうち，値になったマス（max・min で負けた側・条件・添字のために読んだだけのものは除く。sr の記録による）。見分けられないときは null
+//   path(i, a)：i 手めまでに最後に書いたマスから，sel をさかのぼった道すじ
 export function flowIndex(steps) {
   const R = (s) => s.rc || s.r1 || s.rd || [], W = (s) => s.wc || s.w1 || s.wr || [], at = new Map(); steps.forEach((s, i) => { for (const k of s.wc || s.wr || []) { const a = at.get(k); if (!a) at.set(k, [i]); else if (a.at(-1) !== i) a.push(i); } });
   const lost = steps.map((s, i) => (s.rx ? i : -1)).filter(i => i >= 0);   // Python で，書いた先が分からなかった手
   const alive = (id, p, j) => { for (let k = p; k <= j; k++) if (!steps[k].hp.some(h => h.a === id)) return false; return true; };   // Python の ID は，リストが消えると使い回される
   const last = (k, i) => { const a = at.get(k) || []; let b = -1; for (let lo = 0, hi = a.length - 1; lo <= hi;) { const m = (lo + hi) >> 1; if (a[m] < i) { b = a[m]; lo = m + 1; } else hi = m - 1; } return b; };
   const cellKey = (a, r, c) => { const v = a.rows[r]?.el[c]; return v?.a ?? (a.v.el[r]?.p > 0 ? `${a.v.el[r].p}:${c}` : undefined); };
-  return (i, a) => {
+  const cells = (a) => { const pos = new Map(); a.rows.forEach((row, r) => row.el.forEach((_, c) => { const k = cellKey(a, r, c); if (k !== undefined) pos.set(k, [r, c]); })); return pos; };
+  const broken = (k, p, j) => steps[p].rc && String(k).includes(':') && (lost.some(x => x > p && x < j) || !alive(+String(k).split(':')[0], p, j));
+  // i 手めに書いたマス to の値になったマス：[マスの鍵, 読んだ手]。見分けられないときは null
+  const chosen = (i, pos, to) => {
+    const out = new Map(), done = new Set(), q = [[i, new Set(W(steps[i])).size > 1]]; let n = 0;
+    while (q.length) {
+      const [j, amb0] = q.pop(), id = `${j}${amb0 ? 'x' : ''}`; if (done.has(id)) continue; done.add(id); if (n++ > 3000) return null;
+      const s = steps[j], d = s.fr.length; if (s.rx || s.sr === null || !s.rc && s.sr === undefined && R(s).length >= 64) return null;
+      const call = s.ev === 'call' || !s.rc && j > 0 && steps[j - 1].fr.length > d, amb = amb0 || call;   // 関数の呼び出しをはさむと，どの引数が値になったか分からない（Python で sr があるのは，自作の関数を呼ばない文だけ）
+      if (call && s.ev !== 'call') for (let k = j - 1; k >= 0 && steps[k].fr.length > d; k--) if (steps[k].fr.length === d + 1 && steps[k].ev) { q.push([k, true]); if (steps[k].rv !== undefined && W(steps[k]).some(x => pos.has(x))) return null; }
+      for (const k of s.sr || R(s)) {
+        if (pos.has(k) && k !== to) { if (amb) return null; out.set(k, Math.max(j, out.get(k) ?? -1)); continue; }
+        const p = last(k, j); if (p < 0) continue; if (broken(k, p, j)) return null; if (steps[p].w1 && !steps[p].w1.includes(k)) continue;
+        q.push([p, amb || new Set(W(steps[p])).size > 1]);
+      }
+    }
+    return [...out];
+  };
+  const path = (i, a) => {
+    if (a.kind !== 'mat') return null; const pos = cells(a); let g = -1, key = null;
+    for (const k of pos.keys()) { const p = last(k, i + 1); if (p > g) { g = p; key = k; } }
+    if (g < 0) return null;
+    const seen = new Set([`${key}@${g}`]), q = [[key, g]], at = new Map([[key, pos.get(key)]]), edges = []; let cut = false;
+    for (let h = 0; h < q.length && h < 400; h++) {
+      const [k, p] = q[h], ws = new Set(W(steps[p]).filter(x => pos.has(x))).size; if (ws > 1 && !R(steps[p]).some(x => pos.has(x))) continue;   // 表をまとめて作った手：ここが始まり
+      const c = ws === 1 && !(steps[p].w1 && !steps[p].w1.includes(k)) ? chosen(p, pos, k) : null; if (!c) { cut = true; continue; }
+      for (const [x, j] of c) { edges.push([pos.get(x), pos.get(k)]); at.set(x, pos.get(x)); const w = last(x, j); if (w < 0) continue; if (broken(x, w, j)) { cut = true; continue; } if (!seen.has(`${x}@${w}`)) { seen.add(`${x}@${w}`); q.push([x, w]); } }
+    }
+    return { goal: pos.get(key), cells: [...at.values()], edges, cut: cut || q.length > 400 };
+  };
+  return Object.assign((i, a) => {
     const s = steps[i]; if (a.kind !== 'mat' || !W(s).length || !s.fr.length) return null;
-    const pos = new Map(); a.rows.forEach((row, r) => row.el.forEach((_, c) => { const k = cellKey(a, r, c); if (k !== undefined) pos.set(k, [r, c]); }));
+    const pos = cells(a), sort = (z) => z.map(k => pos.get(k)).sort((x, y) => x[0] - y[0] || x[1] - y[1]);
     const to = [...new Set(W(s).filter(k => pos.has(k)))]; if (to.length !== 1) return null;   // 1手で2つ以上書くと，どれがどれから来たか分けられない
     const from = new Set(), done = new Set(), q = [i]; let n = 0;
     while (q.length && n++ < 3000) {
@@ -95,8 +126,9 @@ export function flowIndex(steps) {
       for (const k of ks) { if (pos.has(k) && k !== to[0]) { from.add(k); continue; } const p = last(k, j); if (p < 0 || done.has(p) || steps[p].w1 && !steps[p].w1.includes(k)) continue;   // i++ で決まった値は，表から来たものではない
          if (steps[p].rc && String(k).includes(':') && (lost.some(x => x > p && x < j) || !alive(+String(k).split(':')[0], p, j))) continue; q.push(p); }
     }
-    return from.size ? { to: pos.get(to[0]), from: [...from].map(k => pos.get(k)).sort((x, y) => x[0] - y[0] || x[1] - y[1]) } : null;
-  };
+    if (!from.size) return null; const c = chosen(i, pos, to[0]);
+    return { to: pos.get(to[0]), from: sort([...from]), sel: c && sort(c.map(x => x[0])) };
+  }, { path });
 }
 
 // つながった節点（連結リスト・木）。links：節点どうしを指すフィールド

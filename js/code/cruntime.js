@@ -3,7 +3,7 @@
 //   SH（影のメモリ）：0=使えない 1=値が入っている 2=解放済み 3=確保したがまだ値がない 4=まだ宣言に来ていない変数（トレースで隠す）
 import { compileC, CErr, SCAN, tname, size, isLinear, isTree, isMap, isStr, agg } from './cparse.js';
 export { CErr, compileC };
-export const FILE_VERSION = '0.1.1';
+export const FILE_VERSION = '0.1.2';
 
 const MEM = 64 << 20, STK = 8 << 20, HEAP0 = 1 << 20;
 let pool = null;
@@ -40,6 +40,8 @@ const span=(a,n,w)=>{if(a<4096)bad(a,1);const s=SH[a];if(s===0||s===2)bad(a,1);c
 // 文字列リテラルの場所（書きかえは未定義動作）
 const RO=H.ro,GE=H.gend,rom=()=>fail('文字列リテラルは書きかえられません（未定義動作です）。書きかえるなら char s[] = "…" と配列にします');
 const R=(a)=>{if(TRC)RD.push(a);};
+// 読んだが，値にはならなかったもの（max・min で負けた側，?: の条件，番地の計算）の範囲。da は，式を計算している間に読んだ分をすべて印づける
+const DRP=[],dr=(a,b)=>{if(a<b)DRP.push(a,b);},da=(n,v)=>{dr(n,RD.length);return v;},kept=(m)=>{if(m>64)return null;const o=[];for(let k=0;k<m;k++){let x=1;for(let j=0;j<DRP.length;j+=2)if(k>=DRP[j]&&k<DRP[j+1]){x=0;break;}if(x)o.push(RD[k]);}return o;};
 const li1=(a)=>{if(SH[a]!==1)bad(a,1);R(a);return I8[a];},lu1=(a)=>{if(SH[a]!==1)bad(a,1);R(a);return U8[a];},li2=(a)=>{if(SH[a]!==1||a&1||!SH[a+1])bad(a,2);R(a);return I16[a>>1];},lu2=(a)=>{if(SH[a]!==1||a&1||!SH[a+1])bad(a,2);R(a);return U16[a>>1];};
 const li4=(a)=>{if(SH[a]!==1||a&3||!SH[a+3])bad(a,4);R(a);return I32[a>>2];},lu4=(a)=>{if(SH[a]!==1||a&3||!SH[a+3])bad(a,4);R(a);return U32[a>>2];},li8=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return B64[a>>3];},lu8=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return BU64[a>>3];};
 const lf4=(a)=>{if(SH[a]!==1||a&3||!SH[a+3])bad(a,4);R(a);return F32[a>>2];},lf8=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return F64[a>>3];},lp=(a)=>{if(SH[a]!==1||a&7||!SH[a+7])bad(a,8);R(a);return F64[a>>3];};
@@ -267,10 +269,10 @@ const sti=(s,l,b8)=>{const m=/^\s*[+-]?\d+/.exec(s);if(!m){L=l;fail('stoi：「'
 class Exit extends Error{constructor(c){super('exit');this.code=c;}}const xit=(c)=>{throw new Exit(c);};
 const asr=(c,l)=>{if(!c){L=l;fail('assert の条件が成り立ちません');}};const nort=(n,l)=>{L=l;fail('関数 '+n+' が値を返さずに終わりました（return がありません）');};
 // ---- 不変条件とトレース
-const IV=new Map();const INV=(l,s,f)=>{let r=IV.get(l+s);if(!r){r={l,src:s,n:0,ng:0,at:[]};IV.set(l+s,r);}const a=RD.length,b=WR.length,n0=N;let ok;try{ok=!!f();}catch(e){ok=false;r.err=e.message;}RD.length=a;WR.length=b;N=n0;r.n++;if(!ok){r.ng++;if(r.at.length<20)r.at.push(TRC?H.steps.length:r.n);}};
+const IV=new Map();const INV=(l,s,f)=>{let r=IV.get(l+s);if(!r){r={l,src:s,n:0,ng:0,at:[]};IV.set(l+s,r);}const a=RD.length,b=WR.length,n0=N,dn=DRP.length;let ok;try{ok=!!f();}catch(e){ok=false;r.err=e.message;}RD.length=a;WR.length=b;DRP.length=dn;N=n0;r.n++;if(!ok){r.ng++;if(r.at.length<20)r.at.push(TRC?H.steps.length:r.n);}};
 let CUR=[];
 let HD=null;const TR={hd(){HD=[RD.length,WR.length];},cap(env){FS[FS.length-1].cap=env.cap;},call(id,l){S(l,'call');},ret(id){S(0,'ret');},rv(v){TR.v=v;return v;},v:undefined};
-function S(l,ev){if(l)L=l;FS[FS.length-1].l=L;if(H.steps.length>=H.maxSteps){if(!H.trunc){H.trunc=1;}if(H.stopAtMax)throw new RE('__max','max');return;}const o=snap(L,ev);H.steps.push(o);RD.length=0;WR.length=0;if(OUT.length>1)OUT=[OUT.join('')];}
+function S(l,ev){if(l)L=l;FS[FS.length-1].l=L;if(H.steps.length>=H.maxSteps){if(!H.trunc){H.trunc=1;}if(H.stopAtMax)throw new RE('__max','max');return;}const o=snap(L,ev);H.steps.push(o);RD.length=0;WR.length=0;DRP.length=0;if(OUT.length>1)OUT=[OUT.join('')];}
 `;
 const SNAP = String.raw`
 const NM=H.funcs;
@@ -293,7 +295,7 @@ function snap(l,ev){
   const fr=[];for(const f of FS){if(f.id<0)continue;const m=NM[f.id],vs=[];for(const v of m.vars){const a=f.fp+v.off;if(SH[a]===0||SH[a]===4)continue;const x=val(v.t,a,0);vs.push([v.n,x,H.tname(v.t)]);}if(f.cap)for(const c of m.caps)if(!vs.some(x=>x[0]===c.n))vs.push([c.n,val(c.t,f.cap+c.off,0),H.tname(c.t),'cap']);fr.push({fn:m.n,id:f.id,fp:f.fp,l:f.l,v:vs,ps:m.params});}
   const g=H.gvars.map(v=>[v.n,val(v.t,v.off,0),H.tname(v.t)]);
   const hp=[];for(const[a,k]of BLK){if(k.kind==='cpp')continue;if(hp.length>=H.capH)break;if(k.dead){hp.push({a,n:k.n,dead:1,kind:k.kind,l:k.l});continue;}const t=k.ty>=0?TY[k.ty]:null,s=t?SZ[k.ty]:1;const c=t?Math.floor(k.n/s):0;hp.push({a,n:k.n,kind:k.kind,l:k.l,ty:t?H.tname(t)+(c>1||k.kind==='new[]'?'['+c+']':''):'?',v:t?(c===1&&k.kind!=='new[]'?val(t,a,0):val({k:'arr',of:t,n:c},a,0)):null});}
-  const o={l,fr,g,hp,on:OUTN,N,rd:RD.slice(-64),wr:WR.slice(-64)};if(HD){o.r1=RD.slice(0,HD[0]).slice(-64);o.w1=WR.slice(0,HD[1]).slice(-64);HD=null;}if(ev)o.ev=ev;if(ev==='ret'){if(TR.v!==undefined){const y=NM[FS[FS.length-1].id].ret;o.rv=y.k==='ptr'?(TR.v?hex(TR.v):'NULL'):y.c?"'"+String.fromCharCode(TR.v)+"'":y.b?(TR.v?'true':'false'):typeof TR.v==='bigint'?TR.v.toString():typeof TR.v==='number'&&!Number.isInteger(TR.v)?+TR.v.toPrecision(6):TR.v;}TR.v=undefined;}return o;
+  const o={l,fr,g,hp,on:OUTN,N,rd:RD.slice(-64),wr:WR.slice(-64)};{const m=HD?HD[0]:RD.length;if(DRP.length||m>64)o.sr=kept(m);}if(HD){o.r1=RD.slice(0,HD[0]).slice(-64);o.w1=WR.slice(0,HD[1]).slice(-64);HD=null;}if(ev)o.ev=ev;if(ev==='ret'){if(TR.v!==undefined){const y=NM[FS[FS.length-1].id].ret;o.rv=y.k==='ptr'?(TR.v?hex(TR.v):'NULL'):y.c?"'"+String.fromCharCode(TR.v)+"'":y.b?(TR.v?'true':'false'):typeof TR.v==='bigint'?TR.v.toString():typeof TR.v==='number'&&!Number.isInteger(TR.v)?+TR.v.toPrecision(6):TR.v;}TR.v=undefined;}return o;
 }
 `;
 

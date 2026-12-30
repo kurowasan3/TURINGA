@@ -2,7 +2,7 @@
 //   C と，競技・教科書でよく使う C++ の一部（vector・string・map・sort・テンプレート関数・ラムダなど）を，
 //   「仮想のメモリ（番地つき）を読み書きする JavaScript」に変換する。実行は cruntime.js。
 //   変数はすべて仮想メモリに置くので，スタック・ヒープ・ポインタの動きをそのまま表示できる。
-export const FILE_VERSION = '0.1.1';
+export const FILE_VERSION = '0.1.2';
 
 export class CErr extends Error {
   constructor(msg, line, kind = 'compile') { super(msg); this.line = line; this.kind = kind; }
@@ -714,8 +714,9 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     if (!eat('?')) return c;
     const a = expr(); need(':'); const b = assign(); N++;
     const A = decay(a), B = decay(b); let t = same(A.t, B.t) ? A.t : isNum(A.t) && isNum(B.t) ? commonT(A.t, B.t) : A.t.k === 'ptr' ? A.t : B.t.k === 'ptr' ? B.t : isStr(A.t) || isStr(B.t) ? str : err(`? : の2つの値の型が違います（${tname(A.t)} と ${tname(B.t)}）`, l);
-    if (a.lv && b.lv && same(a.t, b.t) && !agg(a.t)) return lv(a.t, `(${truth(c, l)}?${a.lv}:${b.lv})`);
-    return E(t, `(${truth(c, l)}?${conv(A, t)}:${conv(B, t)})`);
+    const tst = trace ? `da(RD.length,${truth(c, l)})` : truth(c, l);
+    if (a.lv && b.lv && same(a.t, b.t) && !agg(a.t)) return lv(a.t, `(${tst}?${a.lv}:${b.lv})`);
+    return E(t, `(${tst}?${conv(A, t)}:${conv(B, t)})`);
   }
   function bin(min) {
     let a = unary();
@@ -764,7 +765,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
       case '-': { p++; const e = unary(); if (e.c != null) { const v = -e.c; return E(e.t, typeof v === 'bigint' ? `(${v}n)` : `(${v})`, { c: v === 0 ? 0 : v }); } if (!isNum(e.t)) return arith('-', E(T.int, '0', { c: 0 }), e, l); N++; return e.t.k === 'flt' ? E(e.t, `(-${e.js})`) : arith('-', E(T.int, '0', { c: 0 }), e, l); }
       case '!': { p++; const e = unary(); N++; const c = `!(${truth(e, l)})`; return E(cpp ? T.bool : T.int, `(${c}?1:0)`, { cond: `(${c})` }); }
       case '~': { p++; const e = unary(); if (e.t.k !== 'int') err('「~」は整数に使います', l); N++; const tt = e.t.s < 4 ? T.int : e.t; return E(tt, tt.s === 8 ? `BigInt.as${tt.u ? 'Uint' : 'Int'}N(64,~${conv(e, tt)})` : `(~${e.js}${tt.u ? '>>>0' : ''})`, e.c != null && tt.s === 4 ? { c: tt.u ? ~e.c >>> 0 : ~e.c } : {}); }
-      case '*': { p++; const e = decay(unary()); if (e.t.k === 'it') return lv(e.t.of, e.js); if (e.t.k !== 'ptr') err(`「*」はポインタに使います（${tname(e.t)} です）`, l); N++; if (e.t.to.k === 'void') err('void* の中身は読めません', l); return lv(e.t.to, e.js); }
+      case '*': { p++; const e = decay(unary()); if (e.t.k === 'it') return lv(e.t.of, e.js); if (e.t.k !== 'ptr') err(`「*」はポインタに使います（${tname(e.t)} です）`, l); N++; if (e.t.to.k === 'void') err('void* の中身は読めません', l); return adr(lv(e.t.to, e.js)); }
       case '&': { p++; const e = unary(); if (e.t.k === 'fns') return decay(e); if (!e.lv) err('「&」は変数に使います', l); return E(ptr(e.t), e.lv); }
       case '++': case '--': { p++; return incdec(unary(), t.v[0], true, l); }
       case '(': if (isType(p + 1)) { p++; const ty = typeName(); need(')'); if (ty.k === 'struct' && is('{')) return tmpOf(ty); return castE(unary(), ty, l); } break;
@@ -861,10 +862,12 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     const b = decay(a); if (b.t.k === 'ptr' && i.t.k === 'int') { if (b.t.to.k === 'void') err('void* には [ ] を使えません', l); return lv(b.t.to, `(${b.js}+${big(i.t) ? `Number(${i.js})` : i.js}*${size(b.t.to, l)})`); }
     err(`${tname(a.t)} には [ ] を使えません`, l);
   }
+  // トレースでは，番地を求めるために読んだ分（添字など）を，値になった読み取りと分ける
+  const adr = (e) => (trace && e.lv && !agg(e.t) && e.js === load(e.t, e.lv) ? lv(e.t, `da(RD.length,${e.lv})`) : e);
   function postfix(e) {
     for (;;) {
       const l = tk().l;
-      if (eat('[')) { const g = noGt; noGt = false; const i = is('{') && isMap(e.t) ? tmpOf(e.t.args[0]) : expr(); noGt = g; need(']'); e = index(e, i, l); continue; }
+      if (eat('[')) { const g = noGt; noGt = false; const i = is('{') && isMap(e.t) ? tmpOf(e.t.args[0]) : expr(); noGt = g; need(']'); e = adr(index(e, i, l)); continue; }
       if (is('(')) {
         if (e.fs) { p++; const as = argList(e.fs), f = pick(e.fs, as); if (!f) err(`${e.fs[0].n} の引数が合いません（${e.fs[0].params.length}個の引数：${e.fs[0].params.map(x => tname(x.t)).join(', ')}）`, l); e = wrapRet(f.ret, callFn(f, [], as)); continue; }
         if (e.t.k === 'lam') { p++; const ps = e.t.params, as = argList([{ params: ps.map(t => ({ t })) }]); if (as.length !== ps.length) err('引数の数が合いません', l); N++; e = wrapRet(e.t.ret, `lamf(${e.js})(${as.map((a, i) => conv(a, ps[i])).join(',')})`); continue; }
@@ -1005,7 +1008,7 @@ export function compileC(src, { trace = false, cpp: forceCpp = null } = {}) {
     }
     err(`${n} という関数はありません（内蔵の実行系が対応していない標準関数かもしれません）`, l, 'unsupported');
   }
-  function mm(n, a, b, l) { a = decay(a); b = decay(b); const t = same(a.t, b.t) ? a.t : isNum(a.t) && isNum(b.t) ? commonT(a.t, b.t) : err(`${n} の2つの値の型が違います`, l); if (cpp && !same(a.t, b.t)) err(`${n} の2つの値の型が違います（${tname(a.t)} と ${tname(b.t)}）。${n}<${tname(t)}>(…) とするか，型をそろえます`, l); const i = jt(), j = jt(); const lt = agg(t) ? `ltf(${tid(t)})(${n === 'max' ? `${i},${j}` : `${j},${i}`})` : `${n === 'max' ? `${i}<${j}` : `${j}<${i}`}`; return E(t, `(${i}=${conv(a, t)},${j}=${conv(b, t)},${lt}?${j}:${i})`); }
+  function mm(n, a, b, l) { a = decay(a); b = decay(b); const t = same(a.t, b.t) ? a.t : isNum(a.t) && isNum(b.t) ? commonT(a.t, b.t) : err(`${n} の2つの値の型が違います`, l); if (cpp && !same(a.t, b.t)) err(`${n} の2つの値の型が違います（${tname(a.t)} と ${tname(b.t)}）。${n}<${tname(t)}>(…) とするか，型をそろえます`, l); const i = jt(), j = jt(); const lt = agg(t) ? `ltf(${tid(t)})(${n === 'max' ? `${i},${j}` : `${j},${i}`})` : `${n === 'max' ? `${i}<${j}` : `${j}<${i}`}`; if (!trace) return E(t, `(${i}=${conv(a, t)},${j}=${conv(b, t)},${lt}?${j}:${i})`); const u = jt(), v = jt(); return E(t, `(${u}=RD.length,${i}=${conv(a, t)},${v}=RD.length,${j}=${conv(b, t)},${lt}?(dr(${u},${v}),${j}):(dr(${v},RD.length),${i}))`); }
   let invMode = false, qn = 0;
 
   // ------------------------------------------------ 文
