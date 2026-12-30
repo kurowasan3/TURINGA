@@ -1,0 +1,898 @@
+@@ C-059 | PL-01 | 2 | 小さなコンパイラ：式を命令に直す | 構文解析をしながら，スタックで計算する機械の命令列を作る | O(n) | arith | 5 | 16,64,256,1024,4096 | DS-01-002:後置記法の式をスタックで手計算する:後置記法の命令列を，ふつうの式から自動で作る;TC-02-001:優先順位を表す，あいまいでない文法を選ぶ:文法の決めた順番が，命令の順番になることを見る
+## uses
+C-040 式を読みながら計算する。ここでは，計算の代わりに命令を出す
+C-024 かっこの対応をスタックで調べる
+## q
+式を，スタックを使って計算する機械の命令列に直せ。命令は次の5種類である。
+`PUSH v`：整数 $v$ を積む。`LOAD x`：変数 $x$ の値を積む。
+`ADD`・`SUB`・`MUL`：上から2つを取り出し，先に積まれた方を左にして，足し算・引き算・掛け算をした結果を積む。
+`*` は `+` `-` より先に計算し，同じ強さの演算は左から計算する。値と変数は，式に出てくる順に積むこと（この条件で，命令列は1つに決まる）。
+## in
+1行に式（空白なし，5000文字以下，かっこの入れ子は100段以下）。0以上999以下の整数，英小文字1文字の変数，`+`・`-`・`*`・`(`・`)` からなる。
+## out
+1行目に，命令の個数と，実行中にスタックに同時に入る値の個数の最大値。続けて命令を1行に1つ。
+## sample
+5+(1+2)*4-3
+## sample
+a-b-c*2
+## edge
+x
+---
+((7))
+---
+1-(2-(3-4))
+---
+a*b+c*d
+---
+2*(a+b)*(c-10)
+## hints
+足し算の両側，掛け算の両側を読む関数を分けて，式の文法どおりに読みます。
+演算の命令は，左右の両方の命令を出した後に出します。
+値を積む命令でスタックは1つ増え，演算で1つ減ります。命令を実行しなくても，深さは数えられます。
+## exp
+出てくる命令の順番は，式を後置記法で書いたものと同じです。1つめの例は `5 1 2 + 4 * + 3 -` になります。文法が「`*` が先，左から」を決めているので，命令の列には，かっこも優先順位も要りません。
+同じ式でも，書き方で深さが変わります。`1-(2-(3-4))` は4つ積みますが，左から計算する `1-2-3-4` は2つで済みます。
+1文字を1回ずつ読むだけなので $O(n)$ です。再帰の深さは，かっこの深さに比例します。
+実際のコンパイラも，構文解析と命令の生成をこのように組み合わせます。その間に，むだな計算を省く段を入れるものが多くあります。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+string s;
+int pos = 0, depth = 0, deepest = 0;
+vector<string> code;
+
+void emit(string c, int d) {
+    code.push_back(c);
+    depth += d;
+    if (depth > deepest) deepest = depth;
+}
+
+void expr();
+
+void factor() {
+    if (s[pos] == '(') {
+        pos++;
+        expr();
+        pos++;
+    } else if (s[pos] >= '0' && s[pos] <= '9') {
+        int v = 0;
+        while (pos < (int)s.size() && s[pos] >= '0' && s[pos] <= '9') v = v * 10 + (s[pos++] - '0');
+        emit("PUSH " + to_string(v), 1);
+    } else {
+        string x = "LOAD ";
+        x += s[pos++];
+        emit(x, 1);
+    }
+}
+
+void term() {
+    factor();
+    while (pos < (int)s.size() && s[pos] == '*') {
+        pos++;
+        factor();
+        emit("MUL", -1);
+    }
+}
+
+void expr() {
+    term();
+    while (pos < (int)s.size() && (s[pos] == '+' || s[pos] == '-')) {
+        char op = s[pos++];
+        term();
+        emit(op == '+' ? "ADD" : "SUB", -1);
+    }
+}
+
+int main() {
+    cin >> s;
+    expr();
+    cout << code.size() << " " << deepest << "\n";
+    for (int i = 0; i < (int)code.size(); i++) cout << code[i] << "\n";
+    return 0;
+}
+## py
+import re
+s = input().strip()
+name = {'+': 'ADD', '-': 'SUB', '*': 'MUL'}
+rank = {'+': 1, '-': 1, '*': 2, '(': 0}
+code, ops = [], []
+for t in re.findall(r'\d+|.', s):
+    if t.isdigit():
+        code.append('PUSH %d' % int(t))
+    elif t.isalpha():
+        code.append('LOAD ' + t)
+    elif t == '(':
+        ops.append(t)
+    else:
+        while ops and rank[ops[-1]] >= rank.get(t, 1):
+            code.append(name[ops.pop()])
+        if t == ')':
+            ops.pop()
+        else:
+            ops.append(t)
+while ops:
+    code.append(name[ops.pop()])
+d = deepest = 0
+for c in code:
+    d += 1 if ' ' in c else -1
+    deepest = max(deepest, d)
+print(len(code), deepest)
+print(*code, sep='\n')
+@@ C-060 | PL-01 | 2 | 小さなコンパイラ：命令を実行する機械 | スタックと変数をもつ機械を作り，止まらないプログラムも上限で打ち切る | O(n + L) | vm | 9 | 32,64,128,256,512,1024 | TC-03-001:止まるかを判定する万能の方法がないことを示す:ステップ数に上限を付ければ，必ず答えが出ることを確かめる;DS-01-002:後置記法の式をスタックで手計算する:同じ計算をする機械を作る
+## uses
+C-059 この機械で動く命令列を，式から作る
+C-034 表のとおりに状態を動かす
+## q
+$n$ 個の命令からなるプログラムを，命令1から実行する。機械は，はじめ空のスタックと，はじめ0の変数 `a`〜`z` をもつ。値の計算は，すべて $M=10^9+7$ で割った余り（0以上 $M$ 未満）で行う。
+`PUSH v`：$v$ を積む。`LOAD x`：変数 $x$ の値を積む。`STORE x`：1つ取り出して $x$ に入れる。
+`ADD`・`SUB`・`MUL`：2つ取り出し，先に積まれた方を左にして計算した結果を積む。`PRINT`：1つ取り出して出力する。
+`JMP t`：命令 $t$ へ移る。`JZ t`：1つ取り出し，0なら命令 $t$ へ移る。`HALT`：終わる。
+移らなければ，次の命令へ進む。取り出す値が足りない命令に来たら，その命令を実行せずに終わる。
+$L$ 個の命令（`HALT` もふくむ）を実行しても終わらなければ，打ち切る。
+## in
+1行目に $n\ L$。続く $n$ 行に命令。$1\le n\le2000$，$1\le L\le10^5$，$0\le v<M$，$1\le t\le n$。最後の命令は `HALT`。
+## out
+`PRINT` の出力を1行に1つずつ。最後の行に，終わり方を出力する。
+`HALT` で終わったら，`HALT` と実行した命令の個数。値が足りなければ，`ERROR` とその命令の番号。打ち切ったら `LIMIT`。
+## sample
+13 100
+PUSH 3
+STORE i
+LOAD i
+JZ 13
+LOAD i
+PRINT
+LOAD i
+PUSH 1
+SUB
+STORE i
+JMP 3
+PRINT
+HALT
+## sample
+2 1000
+JMP 1
+HALT
+## sample
+4 10
+PUSH 5
+ADD
+PRINT
+HALT
+## edge
+1 1
+HALT
+---
+3 2
+PUSH 1
+PRINT
+HALT
+---
+3 3
+PUSH 1
+PRINT
+HALT
+---
+5 10
+PUSH 2
+PUSH 5
+SUB
+PRINT
+HALT
+---
+7 5
+PUSH 1000000006
+PUSH 1000000006
+MUL
+PRINT
+PRINT
+PUSH 1
+HALT
+---
+4 9
+PUSH 1
+JZ 1
+JZ 2
+HALT
+---
+4 9
+PUSH 1
+STORE a
+PRINT
+HALT
+## hints
+今の命令の番号・スタック・変数の3つが，機械の状態のすべてです。1つの命令ごとに，これを書きかえます。
+取り出す個数を先に調べ，足りなければ，出力も変更もしないで終わります。
+打ち切りの判定は，命令を実行する前に「もう $L$ 個実行したか」を見ます。ちょうど $L$ 個めが `HALT` なら，打ち切りではありません。
+## exp
+命令を読むのに $O(n)$，実行は1命令が $O(1)$ なので，全部で $O(n+L)$ です。引き算の余りは，$M$ を足してから余りを取ると負になりません。
+「$L$ 個以内に止まるか」は，実際に動かせば必ず分かります。しかし `LIMIT` は「まだ止まっていない」というだけで，「永久に止まらない」ことの証明ではありません。$L$ を増やすと `HALT` に変わることがあります。
+値に上限がなく，いくらでも大きい整数を扱える機械なら，このくらいの命令でもチューリング機械のまねができます。だから，すべてのプログラムについて止まるかを正しく答える方法はありません。
+2つめの例の `JMP 1` のように，止まらないと分かる場合もあります。決定不能とは，「どのプログラムでも必ず正しく答える1つの方法がない」という意味です。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    const long long M = 1000000007;
+    int n, L;
+    cin >> n >> L;
+    vector<string> op(n + 1);
+    vector<long long> arg(n + 1, 0);
+    for (int i = 1; i <= n; i++) {
+        cin >> op[i];
+        if (op[i] == "PUSH" || op[i] == "JMP" || op[i] == "JZ") cin >> arg[i];
+        if (op[i] == "LOAD" || op[i] == "STORE") {
+            char x;
+            cin >> x;
+            arg[i] = x - 'a';
+        }
+    }
+    vector<long long> st, var(26, 0);
+    int pc = 1, steps = 0;
+    while (true) {
+        if (steps == L) {
+            cout << "LIMIT\n";
+            return 0;
+        }
+        string o = op[pc];
+        int need = 0;
+        if (o == "ADD" || o == "SUB" || o == "MUL") need = 2;
+        if (o == "STORE" || o == "PRINT" || o == "JZ") need = 1;
+        if ((int)st.size() < need) {
+            cout << "ERROR " << pc << "\n";
+            return 0;
+        }
+        steps++;
+        long long y = 0, x = 0;
+        if (need >= 1) {
+            y = st.back();
+            st.pop_back();
+        }
+        if (need == 2) {
+            x = st.back();
+            st.pop_back();
+        }
+        int next = pc + 1;
+        if (o == "HALT") {
+            cout << "HALT " << steps << "\n";
+            return 0;
+        }
+        if (o == "PUSH") st.push_back(arg[pc]);
+        if (o == "LOAD") st.push_back(var[arg[pc]]);
+        if (o == "STORE") var[arg[pc]] = y;
+        if (o == "ADD") st.push_back((x + y) % M);
+        if (o == "SUB") st.push_back((x - y + M) % M);
+        if (o == "MUL") st.push_back(x * y % M);
+        if (o == "PRINT") cout << y << "\n";
+        if (o == "JMP") next = arg[pc];
+        if (o == "JZ" && y == 0) next = arg[pc];
+        pc = next;
+    }
+}
+## py
+M = 10**9 + 7
+n, L = map(int, input().split())
+prog = [input().split() for _ in range(n)]
+need = {'ADD': 2, 'SUB': 2, 'MUL': 2, 'STORE': 1, 'PRINT': 1, 'JZ': 1}
+st, var = [], {}
+pc, end = 0, 'LIMIT'
+for step in range(1, L + 1):
+    op, *a = prog[pc]
+    k = need.get(op, 0)
+    if len(st) < k:
+        end = 'ERROR %d' % (pc + 1)
+        break
+    got = [st.pop() for _ in range(k)][::-1]
+    pc += 1
+    if op == 'HALT':
+        end = 'HALT %d' % step
+        break
+    elif op == 'PUSH':
+        st.append(int(a[0]))
+    elif op == 'LOAD':
+        st.append(var.get(a[0], 0))
+    elif op == 'STORE':
+        var[a[0]] = got[0]
+    elif op == 'PRINT':
+        print(got[0])
+    elif op == 'JMP' or op == 'JZ' and got[0] == 0:
+        pc = int(a[0]) - 1
+    elif op == 'ADD':
+        st.append((got[0] + got[1]) % M)
+    elif op == 'SUB':
+        st.append((got[0] - got[1]) % M)
+    elif op == 'MUL':
+        st.append(got[0] * got[1] % M)
+print(end)
+@@ C-061 | DB-01 | 1 | 小さなデータベース：ハッシュ結合 | 片方の表をハッシュ表に入れ，結合の行数を全部の組を調べずに求める | 平均 O(n + m) | join | 5 | 16,64,256,1024,4096 | DB-01-001:結合と外部結合の行数を手で数える:大きな表でも，組を全部作らずに行数を求める
+## uses
+C-030 ハッシュ表のしくみ
+## q
+表 $R(A,B)$ に $n$ 行，表 $S(B,C)$ に $m$ 行ある。同じ表の中に，同じ行は2度出ない。次の3つを求めよ。
+自然結合 $R\bowtie S$（$B$ の値が等しい行の組をつないだもの）の行数。
+左外部結合（$R$ を左にし，相手のない $R$ の行も残したもの）の行数。
+$\pi_A(R\bowtie S)$ の行数（重複を除く）。
+## in
+1行目に $n\ m$。続く $n$ 行に $R$ の行 $A\ B$，続く $m$ 行に $S$ の行 $B\ C$。$1\le n,m\le10^5$，値はどれも1以上 $10^9$ 以下の整数。
+## out
+3つの行数を空白区切りで。
+## sample
+3 3
+1 1
+2 1
+3 2
+1 10
+1 20
+3 30
+## sample
+3 2
+1 5
+1 6
+2 7
+5 1
+6 1
+## edge
+1 1
+1 1
+2 1
+---
+1 1
+1000000000 1000000000
+1000000000 1
+---
+4 3
+1 1
+2 1
+3 1
+4 1
+1 1
+1 2
+1 3
+---
+3 1
+1 1
+1 2
+2 3
+2 9
+## gen
+joinone 1000 3 結合の行数が多い
+joinone 80000 5 行数が32ビットに収まらない
+## hints
+$B$ の値ごとに，$S$ に何行あるかを数えておきます。
+$R$ の1行は，結合で「$S$ の中の同じ $B$ の行数」だけの行になります。左外部結合では，それが0のとき1行になります。
+行数は $n\times m$ まで大きくなります。
+## exp
+$S$ を1回読んでハッシュ表を作り，$R$ を1回読んで引くので，平均 $O(n+m)$ です。これがデータベースのハッシュ結合の考え方です。全部の組を調べる方法は $O(nm)$ かかります。
+行数だけなら表を作らずに求まりますが，結合の結果そのものを出力するなら，その行数に比例する時間が必ずかかります。
+$B$ の値がすべて同じなら，結合は $nm$ 行になります。$S$ の中で $B$ が重ならなければ（$B$ が $S$ の鍵なら），結合は $n$ 行以下です。
+この問題の値に NULL はありません。SQL では，NULL と NULL は「等しい」とみなされないので，結合の相手になりません。
+## cpp
+#include <iostream>
+#include <vector>
+#include <unordered_map>
+#include <unordered_set>
+using namespace std;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<int> a(n), b(n);
+    for (int i = 0; i < n; i++) cin >> a[i] >> b[i];
+    unordered_map<int, int> cnt;
+    for (int i = 0; i < m; i++) {
+        int x, c;
+        cin >> x >> c;
+        cnt[x]++;
+    }
+    long long inner = 0, outer = 0;
+    unordered_set<int> used;
+    for (int i = 0; i < n; i++) {
+        if (cnt.count(b[i])) {
+            inner += cnt[b[i]];
+            outer += cnt[b[i]];
+            used.insert(a[i]);
+        } else {
+            outer++;
+        }
+    }
+    cout << inner << " " << outer << " " << used.size() << "\n";
+    return 0;
+}
+## py
+from collections import Counter
+n, m = map(int, input().split())
+R = [tuple(map(int, input().split())) for _ in range(n)]
+S = Counter(int(input().split()[0]) for _ in range(m))
+print(sum(S[b] for a, b in R), sum(max(1, S[b]) for a, b in R), len({a for a, b in R if S[b]}))
+@@ C-062 | DB-01 | 2 | 小さなデータベース：結合の順番とページの読み込み | 主記憶の枠の数と，外側に置く表で，読み込みの回数がどう変わるかを調べる | O(pq) | joinpages | 5 | 24,32,48,64,96,128 | OS-03-003:くり返しの長さが枠の数をわずかに超えると，LRU が全部失敗することを示す:データベースの結合で，同じことが起きるのを見る
+## uses
+C-037 LRU のページフォルトを数える
+C-061 表の結合を，行の数で考える
+## q
+表 $R$ は $p$ ページ，表 $S$ は $q$ ページに入っている。2つの表の行の組を全部調べるため，次の順にページを使う。
+外側の表のページ $x$ を1つずつ選び，そのそれぞれで，内側の表のページ $y$ をはじめから順に選び，「$x$ を使う，$y$ を使う」を行う。
+主記憶には $k$ ページ分の枠があり，はじめは空である。使うページが枠になければ読み込む。枠がいっぱいなら，最後に使ったのがいちばん古いページを追い出す（LRU）。
+$R$ を外側にしたときと，$S$ を外側にしたときの，読み込みの回数をそれぞれ求めよ。
+## in
+1行に $p\ q\ k$。$1\le p,q\le200$，$2\le k\le500$。
+## out
+$R$ が外側のとき，$S$ が外側のときの読み込みの回数を空白区切りで。
+## sample
+2 5 3
+## sample
+3 4 10
+## edge
+1 1 2
+---
+1 6 2
+---
+6 1 2
+---
+4 4 5
+---
+4 4 6
+---
+3 5 6
+---
+5 3 4
+## hints
+ページを使うのは全部で $2pq$ 回です。1回を $O(1)$ で処理すれば，そのまま動かしても間に合います。
+「使った順」に並んだリストを持ち，使ったページを末尾へ移します。追い出すのは先頭です。
+$R$ のページと $S$ のページに，別の番号を付けます。
+## exp
+双方向の連結リストなら，移動も追い出しも $O(1)$ で，全部で $O(pq)$ です。
+枠が内側の表のページ数以下（$k\le$ 内側）なら，内側のページは，次に使う前に必ず追い出されます。回数は「外側＋外側×内側」になり，枠を少し増やしても変わりません。このときは，ページの少ない表を外側にする方が得です。
+枠が「内側＋2」以上なら，内側の表が全部残るので，「外側＋内側」回で済みます。わずかな枠の差で，回数が大きく変わります。「内側＋1」のときは，外側の新しいページが入るたびに内側のページが追い出され，2つの間の値になります（外側が1ページだけなら追い出しは起きません）。
+実際のデータベースは，この性質を知っているので，外側の表をまとめて読む（ブロック入れ子ループ結合），ハッシュ結合を使う，といった工夫をします。
+ここでは，ページの読み込みの回数だけを数えています。続けて並んだページをまとめて読むと速い，といった装置の性質は考えていません。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+vector<int> prv, nxt;
+
+void unlink(int v) {
+    nxt[prv[v]] = nxt[v];
+    prv[nxt[v]] = prv[v];
+}
+
+void append(int v) {
+    prv[v] = prv[0];
+    nxt[v] = 0;
+    nxt[prv[0]] = v;
+    prv[0] = v;
+}
+
+int faults(int outer, int inner, int k) {
+    int total = outer + inner, used = 0, cnt = 0;
+    prv.assign(total + 1, 0);
+    nxt.assign(total + 1, 0);
+    vector<int> in(total + 1, 0);
+    for (int x = 1; x <= outer; x++) {
+        for (int y = 1; y <= inner; y++) {
+            for (int t = 0; t < 2; t++) {
+                int page = t == 0 ? x : outer + y;
+                if (in[page]) unlink(page);
+                else {
+                    cnt++;
+                    if (used == k) {
+                        int old = nxt[0];
+                        unlink(old);
+                        in[old] = 0;
+                    } else used++;
+                    in[page] = 1;
+                }
+                append(page);
+            }
+        }
+    }
+    return cnt;
+}
+
+int main() {
+    int p, q, k;
+    cin >> p >> q >> k;
+    cout << faults(p, q, k) << " " << faults(q, p, k) << "\n";
+    return 0;
+}
+## py
+from collections import OrderedDict
+
+def faults(outer, inner, k):
+    mem, cnt = OrderedDict(), 0
+    for x in range(outer):
+        for y in range(inner):
+            for page in ((0, x), (1, y)):
+                if page in mem:
+                    mem.move_to_end(page)
+                else:
+                    cnt += 1
+                    if len(mem) == k:
+                        mem.popitem(last=False)
+                    mem[page] = True
+    return cnt
+
+p, q, k = map(int, input().split())
+print(faults(p, q, k), faults(q, p, k))
+@@ C-063 | NW-01 | 2 | 経路表を引く：最長一致 | アドレスを上のビットから木でたどり，いちばん長く一致する経路を選ぶ | O(32(n + q)) | routes | 5 | 16,64,256,1024 | NW-01-002:3行の経路表で，最長一致を手で調べる:大きな経路表を，木を1回たどるだけで引く
+## uses
+C-028 枝分かれをたどって探す木
+C-039 整数を，決まった長さのビットとして見る
+## q
+経路表に $n$ 個の行 `a.b.c.d/len hop` がある。宛先のアドレスの上から $len$ ビットが `a.b.c.d` の上から $len$ ビットと等しいとき，この行に一致するという。
+$q$ 個の宛先のそれぞれについて，一致する行のうち $len$ が最大のものの $hop$ を答えよ。
+## in
+1行目に $n\ q$。続く $n$ 行に経路表の行。続く $q$ 行に宛先 `a.b.c.d`。$1\le n,q\le2000$，$0\le a,b,c,d\le255$，$0\le len\le32$，$1\le hop\le10^9$。
+経路のアドレスの，上から $len$ ビットより後ろはすべて0である。アドレスと $len$ の両方が同じ行は，2度出ない。
+## out
+宛先ごとに，$hop$ を1行に。一致する行がなければ `-`。
+## sample
+3 3
+10.0.0.0/8 1
+10.1.0.0/16 2
+10.1.2.0/24 3
+10.1.3.4
+10.1.2.200
+11.0.0.1
+## sample
+2 2
+0.0.0.0/0 9
+192.168.10.64/27 5
+192.168.10.77
+192.168.10.96
+## edge
+1 1
+0.0.0.0/0 7
+255.255.255.255
+---
+2 3
+255.255.255.255/32 1
+128.0.0.0/1 2
+255.255.255.255
+255.255.255.254
+127.255.255.255
+---
+3 2
+10.0.0.0/8 1
+10.0.0.0/16 2
+10.0.0.0/24 3
+10.0.1.0
+10.1.0.0
+## hints
+アドレスを32ビットの整数に直すと，「上から $i$ 番目のビット」をシフトで取り出せます。
+0と1で枝分かれする木を作り，経路の $len$ ビット分をたどった節点に，$hop$ を書いておきます。
+宛先のビットで木をたどり，途中で見つけた $hop$ のうち，最後のものが答えです。
+## exp
+深く進むほど一致するビットが長いので，最後に見つけた $hop$ が最長一致です。1つの宛先は，経路の数によらず高々32回で調べられます。
+全部の行と比べる方法は，1つの宛先に $O(n)$ かかります。経路の数が多いルーターでは，パケットごとにそれを行うのは遅すぎます。
+長さ0の経路 `0.0.0.0/0` はどの宛先にも一致します。ほかに一致するものがないときに使われるので，既定の経路と呼ばれます。
+32ビット目まで使う符号なしの値なので，符号つき32ビット整数でシフトすると，負の数やあふれに注意が要ります。解答例では64ビット整数を使っています。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+vector<int> ch0(1, 0), ch1(1, 0), hop(1, 0);
+
+long long address(string s, int &len) {
+    long long ip = 0, v = 0;
+    len = 32;
+    bool slash = false;
+    for (char c : s) {
+        if (c == '.') {
+            ip = ip * 256 + v;
+            v = 0;
+        } else if (c == '/') {
+            ip = ip * 256 + v;
+            v = 0;
+            slash = true;
+        } else v = v * 10 + (c - '0');
+    }
+    if (slash) len = v;
+    else ip = ip * 256 + v;
+    return ip;
+}
+
+int main() {
+    int n, q;
+    cin >> n >> q;
+    for (int i = 0; i < n; i++) {
+        string s;
+        int h, len;
+        cin >> s >> h;
+        long long ip = address(s, len);
+        int v = 0;
+        for (int b = 0; b < len; b++) {
+            int bit = (ip >> (31 - b)) & 1;
+            int to = bit ? ch1[v] : ch0[v];
+            if (to == 0) {
+                to = hop.size();
+                ch0.push_back(0);
+                ch1.push_back(0);
+                hop.push_back(0);
+                if (bit) ch1[v] = to;
+                else ch0[v] = to;
+            }
+            v = to;
+        }
+        hop[v] = h;
+    }
+    while (q--) {
+        string s;
+        int len;
+        cin >> s;
+        long long ip = address(s, len);
+        int v = 0, best = hop[0];
+        for (int b = 0; b < 32; b++) {
+            v = ((ip >> (31 - b)) & 1) ? ch1[v] : ch0[v];
+            if (v == 0) break;
+            if (hop[v]) best = hop[v];
+        }
+        if (best) cout << best << "\n";
+        else cout << "-\n";
+    }
+    return 0;
+}
+## py
+def num(s):
+    a, b, c, d = map(int, s.split('.'))
+    return ((a * 256 + b) * 256 + c) * 256 + d
+
+n, q = map(int, input().split())
+table = {}
+for _ in range(n):
+    r, h = input().split()
+    ip, l = r.split('/')
+    table[int(l), num(ip) >> (32 - int(l))] = h
+for _ in range(q):
+    ip = num(input())
+    for l in range(32, -1, -1):
+        if (l, ip >> (32 - l)) in table:
+            print(table[l, ip >> (32 - l)])
+            break
+    else:
+        print('-')
+@@ C-064 | CR-02 | 3 | 小さな素数の鍵共有を破る | 離散対数を，前半と後半に分けて √p の手間で求める | 平均 O(√p) | dh | 4 | 16,64,256,1024,4096 | CR-02-001:小さい数で，ディフィー・ヘルマンの鍵を手で計算する:公開された値だけから，秘密の値と鍵を求める;CR-02-002:必要な計算の回数を，ビット数で表す:平方根まで手間が減ると，必要なビット数がどう変わるかを考える
+## note
+CR-02-002 どちらも平方根が出るが，理由は違う。記述の衝突は，でたらめな値がたまたま等しくなる確率の話である。このコードの方法は，$a=im-j$ と分けて表と照らし合わせるもので，必ず見つかる。
+## uses
+C-006 べき乗の余りを速く計算する
+C-030 ハッシュ表で，覚えた値を探す
+## q
+素数 $p$ と整数 $g$ が公開されている。A は秘密の $a$ を選んで $X=g^a\bmod p$ を，B は秘密の $b$ を選んで $Y=g^b\bmod p$ を送った。2人が共有する鍵は $g^{ab}\bmod p$ である。
+送られた値だけを見て，$g^a\equiv X\pmod p$ をみたす最小の $a\ge0$ と，共有された鍵を求めよ。
+## in
+1行に $p\ g\ X\ Y$。$p$ は $5\le p<10^9$ の素数，$2\le g<p$。$X$ と $Y$ は，どちらも $g$ のべき乗を $p$ で割った余りである。
+## out
+$a$ と鍵を空白区切りで。
+## sample
+23 5 8 19
+## sample
+5 4 1 4
+## edge
+5 2 1 1
+---
+5 2 3 3
+---
+7 6 6 1
+---
+1009 11 11 11
+---
+999999937 5 1 5
+---
+1009 11 367 367
+## gen
+dh 31000 11 p が10億に近い
+## hints
+$a$ を1ずつ増やして調べると，$p$ 回近くかかることがあります。
+$m^2\ge p$ となる $m$ をとり，$a=im-j$（$1\le i\le m$，$0\le j<m$）と書きます。すると $g^{im}\equiv X\cdot g^j$ です。
+$X\cdot g^j$ を全部表に入れておき，$g^m,g^{2m},\dots$ を順に探します。同じ値が2度出たら，どちらの $j$ を残すと $a$ が小さくなりますか。
+最小の $a$ が分かれば，鍵は $Y^a\bmod p$ です。
+## exp
+表を作るのに $m$ 回，探すのに高々 $m$ 回なので，ハッシュ表を使えば平均 $O(\sqrt p)$ です。この方法は「小さな歩みと大きな歩み」（baby-step giant-step）と呼ばれます。
+$i$ ごとの $a$ の範囲 $(i-1)m+1$ から $im$ は重ならず，$i$ の順に大きくなります。だから，最初に見つかった $i$ で，最も大きい $j$ を選べば，最小の $a$ です。$a=0$ だけは別に調べます。
+求めた $a$ が，A の選んだ値と違っても，$g^a\equiv X$ なら $Y^a\equiv g^{ab}\equiv X^b$ なので，同じ鍵になります。
+$p$ が $k$ ビットなら，総当たりは約 $2^k$ 回，この方法は約 $2^{k/2}$ 回です。素数 $p$ の場合にはさらに速い方法も知られているので，実際の鍵共有では2048ビット以上の $p$ か，楕円曲線を使います。
+計算量の計測では，$n$ が $\sqrt p$ くらいになるように入力を作っています。横軸が $n$ なので，$O(\sqrt p)$ は $O(n)$ に見えます。
+離散対数を速く求める方法が見つかっていないことと，「速い方法は無い」と証明されていることは違います。証明はまだありません。
+## cpp
+#include <iostream>
+#include <unordered_map>
+using namespace std;
+
+long long power(long long x, long long e, long long p) {
+    long long r = 1;
+    while (e > 0) {
+        if (e & 1) r = r * x % p;
+        x = x * x % p;
+        e >>= 1;
+    }
+    return r;
+}
+
+long long discrete_log(long long g, long long x, long long p) {
+    if (x == 1) return 0;
+    long long m = 1;
+    while (m * m < p) m++;
+    unordered_map<int, int> last;
+    long long v = x;
+    for (int j = 0; j < m; j++) {
+        last[v] = j;
+        v = v * g % p;
+    }
+    long long step = power(g, m, p);
+    v = 1;
+    for (long long i = 1; i <= m; i++) {
+        v = v * step % p;
+        if (last.count(v)) return i * m - last[v];
+    }
+    return -1;
+}
+
+int main() {
+    long long p, g, x, y;
+    cin >> p >> g >> x >> y;
+    long long a = discrete_log(g, x, p);
+    cout << a << " " << power(y, a, p) << "\n";
+    return 0;
+}
+## py
+from math import isqrt
+p, g, x, y = map(int, input().split())
+m = isqrt(p) + 1
+first = {}
+v = 1
+for j in range(m):
+    first.setdefault(v, j)
+    v = v * g % p
+back = pow(pow(g, m, p), p - 2, p)
+v = x
+for i in range(m + 1):
+    if v in first:
+        a = i * m + first[v]
+        break
+    v = v * back % p
+print(a, pow(y, a, p))
+@@ C-065 | IT-02 | 2 | 壊れた圧縮データを元に戻す | 誤り訂正と復号を順につないで，圧縮された文章を読む | O(N)（N は受け取ったビット数） | frame | 5 | 16,64,256,1024,4096 | IT-02-001:ハミング符号の誤りの位置を手で求める:直した後のデータを，次の段で使う;IT-01-001:可変長の符号の平均の長さを求める:区切りのない0と1の列から，記号を取り出す
+## uses
+C-043 ハミング符号で，1か所の誤りを直す
+C-041 よく出る記号に短い符号を付ける
+## q
+文章の各文字を，表のとおりの0と1の列に置きかえて，つなげる。長さが4の倍数になるまで，後ろに0を足す。
+これを4ビットずつ区切り，(7,4) ハミング符号で7ビットにする。4ビットは順に位置 3，5，6，7 に置き，位置 1，2，4 は，位置 $\{1,3,5,7\}$，$\{2,3,6,7\}$，$\{4,5,6,7\}$ のそれぞれで1の個数が偶数になるように決める。
+送る途中で，7ビットのまとまりごとに，高々1ビットが反転した。元の文章を求めよ。
+## in
+1行目に $k\ t$（文字の種類の数と，文章の長さ）。続く $k$ 行に，文字とその符号。最後の行に受け取ったビットの列。
+$2\le k\le10$，$1\le t\le5000$。文字は英小文字，符号の長さは1以上9以下で，どの符号も，ほかの符号の先頭の部分になっていない。
+## out
+1行目に，反転を直したまとまりの個数。2行目に元の文章。
+## sample
+3 4
+a 0
+b 10
+c 11
+01001101100110
+## edge
+2 1
+a 0
+b 1
+0000000
+---
+2 1
+a 0
+b 1
+1110000
+---
+2 1
+a 0
+b 1
+1100000
+---
+2 5
+x 0
+y 1
+11111111111110
+## hints
+2つの段に分けます。先に7ビットずつ誤りを直して4ビットを取り出し，全部つなげてから文字に戻します。
+3つの検査の結果を2進数として読むと，誤りの位置になります。0なら誤りはありません。
+どの符号も，ほかの符号の先頭の部分ではないので，前から読んで符号に一致したら，そこで文字が決まります。
+後ろに足した0を文字として読まないよう，$t$ 文字で止めます。
+## exp
+どちらの段も，ビットを前から1回見るだけです。符号の長さは高々9なので，全部で $O(N)$ です。
+順番が大切です。圧縮した列は，1ビット変わるだけで，その後の区切りがずれて，文章の残りが全部変わることがあります。だから，圧縮してから誤り訂正の符号を付け，受け取る側では，先に誤りを直します。
+圧縮は，むだを取り除いて短くします。誤り訂正は，直すために役立つむだを計算して加えます。逆向きの2つの段を分けても，長い列をまとめて扱えば，理論上の限界まで効率を上げられることが知られています（情報源・通信路分離定理。記憶のない通信路などの条件が要ります）。
+1つのまとまりで2ビットが反転すると，別の位置を「直して」しまい，まちがいに気づけません。
+## cpp
+#include <iostream>
+#include <string>
+#include <vector>
+using namespace std;
+
+int main() {
+    int k, t;
+    cin >> k >> t;
+    vector<int> zero(1, 0), one(1, 0);
+    vector<char> letter(1, ' ');
+    for (int i = 0; i < k; i++) {
+        char c;
+        string code;
+        cin >> c >> code;
+        int v = 0;
+        for (char b : code) {
+            int to = b == '1' ? one[v] : zero[v];
+            if (to == 0) {
+                to = zero.size();
+                zero.push_back(0);
+                one.push_back(0);
+                letter.push_back(' ');
+                if (b == '1') one[v] = to;
+                else zero[v] = to;
+            }
+            v = to;
+        }
+        letter[v] = c;
+    }
+    string s;
+    cin >> s;
+    vector<int> data;
+    int fixedBlocks = 0;
+    for (int i = 0; i + 7 <= (int)s.size(); i += 7) {
+        int b[8], err = 0;
+        for (int j = 1; j <= 7; j++) {
+            b[j] = s[i + j - 1] - '0';
+            if (b[j]) err ^= j;
+        }
+        if (err) {
+            b[err] ^= 1;
+            fixedBlocks++;
+        }
+        data.push_back(b[3]);
+        data.push_back(b[5]);
+        data.push_back(b[6]);
+        data.push_back(b[7]);
+    }
+    string text;
+    int v = 0;
+    for (int i = 0; (int)text.size() < t; i++) {
+        v = data[i] ? one[v] : zero[v];
+        if (letter[v] != ' ') {
+            text += letter[v];
+            v = 0;
+        }
+    }
+    cout << fixedBlocks << "\n" << text << "\n";
+    return 0;
+}
+## py
+k, t = map(int, input().split())
+table = {}
+for _ in range(k):
+    c, code = input().split()
+    table[code] = c
+s = input().strip()
+data, fixed = [], 0
+for i in range(0, len(s), 7):
+    b = [int(x) for x in s[i:i + 7]]
+    pos = sum(w for w in (1, 2, 4) if sum(b[j] for j in range(7) if (j + 1) & w) % 2)
+    if pos:
+        b[pos - 1] ^= 1
+        fixed += 1
+    data += [b[2], b[4], b[5], b[6]]
+text, cur = [], ''
+for x in data:
+    cur += str(x)
+    if cur in table:
+        text.append(table[cur])
+        cur = ''
+        if len(text) == t:
+            break
+print(fixed)
+print(''.join(text))
