@@ -1,6 +1,6 @@
 // Python の実行・トレースをする Python のプログラム（Pyodide の CPython の中で動く。CPython 3.12 以上でも動く）
 //   sys.settrace で1行ごとに止まり，フレームと，そこから指されるオブジェクトを書き写す。形は cruntime.js のトレースと同じ。
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 export const PY = String.raw`
 import sys, io, ast, json, time, types, collections, traceback, re
 _FILE = '<main>'
@@ -95,7 +95,7 @@ class _Flow:
             else: raise _No
             R.append('%d/%s' % (self.ser.get(id(f), 0), n.id)); return v
         if t is ast.Subscript:
-            b, i = E(n.value), E(n.slice)
+            lo = len(R); b = E(n.value); mi = len(R); i = E(n.slice); self.drop(R, lo if type(b) is list else mi, len(R))   # 番地を求めるために読んだ分
             if type(b) not in (list, str, tuple) or type(i) is not int or not -len(b) <= i < len(b): raise _No
             if type(b) is list: R.append('%d:%d' % (id(b), i % len(b)))
             return b[i]
@@ -113,8 +113,9 @@ class _Flow:
             if type(a) not in _NUM: raise _No
             o = type(n.op); return not a if o is ast.Not else -a if o is ast.USub else +a if o is ast.UAdd else ~a
         if t is ast.BoolOp:
+            z = len(R)
             for x in n.values:
-                v = E(x)
+                self.drop(R, z, len(R)); v = E(x)
                 if type(v) not in _NUM: raise _No
                 if bool(v) != isinstance(n.op, ast.And): return v
             return v
@@ -133,28 +134,60 @@ class _Flow:
                 if not r: return False
                 a = b
             return True
-        if t is ast.IfExp: return E(n.body) if E(n.test) else E(n.orelse)
+        if t is ast.IfExp:
+            lo = len(R); c = E(n.test); self.drop(R, lo, len(R)); return E(n.body) if c else E(n.orelse)
         if t is ast.Tuple: return tuple(E(x) for x in n.elts)
         if t in (ast.GeneratorExp, ast.ListComp):
             if len(n.generators) != 1: raise _No
-            g = n.generators[0]; it = E(g.iter)
+            g = n.generators[0]; lo = len(R); it = E(g.iter); self.drop(R, lo, len(R)); sg = []
             if type(it) is not range or len(it) > 400 or type(g.target) is not ast.Name or g.is_async: raise _No
             r = []
             for v in it:
                 e2 = dict(env); e2[g.target.id] = v
-                if all(self.ev(c, e2, f, R) for c in g.ifs): r.append(self.ev(n.elt, e2, f, R))
-            return r
+                lo = len(R); c = all(self.ev(c, e2, f, R) for c in g.ifs); self.drop(R, lo, len(R))
+                if c: lo = len(R); r.append(self.ev(n.elt, e2, f, R)); sg.append((lo, len(R)))
+            self.seg = sg; return r
         if t is ast.Call and type(n.func) is ast.Name and n.func.id in _FN and not n.keywords and n.func.id not in f.f_locals and n.func.id not in f.f_globals:
-            a = [E(x) for x in n.args]; q = a[0] if len(a) == 1 and type(a[0]) in (list, tuple) else a
+            a, sg, l0 = [], [], len(R)
+            for x in n.args: lo = len(R); self.seg = None; a.append(E(x)); sg.append((lo, len(R)))
+            if len(a) == 1 and type(a[0]) in (list, tuple): sg = self.seg if type(n.args[0]) in (ast.GeneratorExp, ast.ListComp) else None
+            q = a[0] if len(a) == 1 and type(a[0]) in (list, tuple) else a
             if n.func.id == 'len':
                 if len(a) != 1 or type(a[0]) not in (list, str, tuple): raise _No
             elif n.func.id in ('int', 'float', 'ord'):
                 if len(a) != 1 or type(a[0]) not in _NUM + (str,): raise _No
             elif not a or len(q) > 400 or not all(type(x) in _NUM for x in q): raise _No
-            elif q is not a and type(q) is list: R.extend('%d:%d' % (id(q), i) for i in range(len(q)))
-            try: return _FN[n.func.id](*a)
+            elif q is not a and type(q) is list and sg is None: self.drop(R, l0, len(R)); sg = [(len(R) + i, len(R) + i + 1) for i in range(len(q))]; R.extend('%d:%d' % (id(q), i) for i in range(len(q)))
+            try: v = _FN[n.func.id](*a)
             except Exception: raise _No
+            if n.func.id in ('len', 'range'): self.drop(R, l0, len(R))
+            elif n.func.id in ('min', 'max'):   # 選ばれなかった側を除く（同じ値なら，Python と同じく先のもの）
+                if sg is None: self.dr.append(None)
+                else:
+                    k = next((i for i, x in enumerate(q) if x is v or x == v), 0)
+                    for i, (lo, hi) in enumerate(sg):
+                        if i != k: self.drop(R, lo, hi)
+            return v
         raise _No
+    def drop(self, R, lo, hi):
+        if R is self.main and lo < hi: self.dr.append((lo, hi))
+    def outside(self, s, f):
+        # 計算はできないが，数・文字列と，入力などの組み込み関数だけを使う文：表とは関係のない値。使った変数の名前を返す
+        if isinstance(s, ast.For): ts, v = [s.target], s.iter
+        elif isinstance(s, ast.Assign): ts, v = s.targets, s.value
+        else: return None
+        if not all(isinstance(z, (ast.Name, ast.Tuple, ast.expr_context)) for t in ts for z in ast.walk(t)): return None
+        r = []
+        for z in ast.walk(v):
+            if isinstance(z, (ast.NamedExpr, ast.Lambda, ast.comprehension, ast.Await)): return None
+            if not isinstance(z, ast.Name): continue
+            for d in (f.f_locals, f.f_globals):
+                if z.id in d:
+                    if not isinstance(d[z.id], _NUM + (str,)): return None
+                    r.append('%d/%s' % (self.ser.get(id(f), 0), z.id)); break
+            else:
+                if z.id not in ('input', 'int', 'float', 'str', 'map', 'range', 'list', 'tuple', 'reversed', 'enumerate', 'zip', 'abs', 'len', 'ord', 'chr'): return None
+        return r
     def names(self, s):
         W = []
         def go(n):
@@ -165,7 +198,7 @@ class _Flow:
     def __call__(self, f, l):
         ss = self.at.get(l, [])
         if not ss: return None
-        self.k = 0; R, W = [], []
+        self.k = 0; R, W = [], []; self.main, self.dr, self.seg = R, [], None
         try:
             if len(ss) != 1: raise _No
             s = ss[0]
@@ -191,8 +224,12 @@ class _Flow:
             for t in ([s.target] if aug else s.targets): tgt(t)
             if len(W) > 1 and not aug and len(s.targets) > 1: raise _No
             self.ev(s.value, {}, f, R)
-            return (list(dict.fromkeys(R))[:400], W, 0)
+            sr = None if None in self.dr or len(R) > 400 else list(dict.fromkeys(x for i, x in enumerate(R) if not any(lo <= i < hi for lo, hi in self.dr)))
+            return (list(dict.fromkeys(R))[:400], W, 0, sr)
         except _No:
+            if len(ss) == 1:
+                r = self.outside(ss[0], f)
+                if r is not None: return (r, ['%d/%s' % (self.ser.get(id(f), 0), x) for x in self.names(ss[0])], 0)
             return ([], ['%d/%s' % (self.ser.get(id(f), 0), x) for s in ss for x in self.names(s)], 1)
 
 def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, caph=300, time_limit=10):
@@ -249,6 +286,7 @@ def _run(src, stdin='', mode='run', max_steps=2000, max_out=4000000, cap=400, ca
         z = pend.pop(id(f), None) if ev != 'call' else None
         o['rc'], o['wc'] = (z[0], z[1]) if z else ([], [])
         if z and z[2]: o['rx'] = 1
+        if z and len(z) > 3: o['sr'] = z[3]
         if ev: o['ev'] = ev
         if ev == 'ret' and rv is not None: o['rv'] = repr(rv)[:60]
         steps.append(o)

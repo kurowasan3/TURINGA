@@ -47,6 +47,39 @@ for (const src of ['import js', 'import sys\nsys.modules.pop("js", None)\nimport
   // Python：矢印のための計算が，プログラムの動きを変えない（関数・自作クラス・セイウチ演算子を2回実行しない）。分からない文では矢印を出さない
   { const { r, x } = await at('py', 'class A:\n    def __init__(s): s.n = 0\n    def __getitem__(s, i):\n        s.n += 1\n        return i\nc = [0]\ndef g(v):\n    c[0] += 1\n    return v\na = A()\nd = [[1, 2], [3, 4]]\nd[0][a[1]] = d[1][0]\nd[1][1] = g(d[0][0]) + a[0]\nif (z := g(1)): d[1][0] = d[0][0] if z > 1 else 7\nd[0][0] = d[-1][-1] + sum(d[1])\nprint(a.n, c[0], d)', 'd'); ok(r.ok && r.out === '2 2 [[9, 3], [7, 1]]\n' && x.join('|') === '0,0←1,0 1,1', `Python を2回実行しない ${r.out} ${x} ${r.error?.msg || ''}`); }
 }
+// 選ばれたマスと道すじ：入力だけから別に計算した「値を作ったマス」と，全部の書き込みで一致する。道すじをたどると，答えの値になる
+{ let sd = 11; const I = (a, b) => { sd = (sd * 1103515245 + 12345) % 2147483648; return a + Math.floor(sd / 2147483648 * (b - a + 1)); }, str = (n) => Array.from({ length: n }, () => 'ab'[I(0, 1)]).join(''), T2 = (n, m, f) => { const t = []; for (let i = 0; i <= n; i++) { t.push([]); for (let j = 0; j <= m; j++) t[i][j] = f(i, j, t); } return t; }, K = (a) => a.map(x => x.join()).sort().join(' ');
+  // case：[入力, want(i, j, 何回めの書き込みか, 言語) → 値になったマス, 道すじの検査]
+  const T = {
+    'C-010': ['d', () => { const n = I(2, 4), W = I(3, 7), it = Array.from({ length: n }, () => [I(1, 5), I(1, 4)]), t = T2(n, W, (i, j, t) => i ? Math.max(t[i - 1][j], j >= it[i - 1][0] ? t[i - 1][j - it[i - 1][0]] + it[i - 1][1] : 0) : 0);
+      return { in: `${n} ${W}\n${it.map(x => x.join(' ')).join('\n')}\n`, goal: [n, W], want: (i, j, k) => { const w = it[i - 1][0]; return k && t[i - 1][j - w] + it[i - 1][1] > t[i - 1][j] ? [[i - 1, j - w]] : [[i - 1, j]]; }, sum: (E) => E.reduce((s, [x, y]) => s + (x[1] !== y[1] ? it[y[0] - 1][1] : 0), 0) === t[n][W] }; }],
+    'C-011': ['L', () => { const x = str(I(2, 6)), y = str(I(2, 6)), t = T2(x.length, y.length, (i, j, t) => i && j ? x[i - 1] === y[j - 1] ? t[i - 1][j - 1] + 1 : Math.max(t[i - 1][j], t[i][j - 1]) : 0);
+      return { in: `${x}\n${y}\n`, goal: [x.length, y.length], want: (i, j) => [x[i - 1] === y[j - 1] ? [i - 1, j - 1] : t[i - 1][j] >= t[i][j - 1] ? [i - 1, j] : [i, j - 1]], sum: (E) => E.filter(([a, b]) => a[0] < b[0] && a[1] < b[1]).length === t[x.length][y.length] }; }],
+    'C-013': ['d', () => { const x = str(I(2, 6)), y = str(I(2, 6)), t = T2(x.length, y.length, (i, j, t) => i && j ? Math.min(t[i - 1][j - 1] + (x[i - 1] !== y[j - 1]), t[i - 1][j] + 1, t[i][j - 1] + 1) : i + j);
+      return { in: `${x}\n${y}\n`, goal: [x.length, y.length], want: (i, j, k, lang) => { const c = [[t[i - 1][j - 1] + (x[i - 1] !== y[j - 1]), [i - 1, j - 1]], [t[i - 1][j] + 1, [i - 1, j]], [t[i][j - 1] + 1, [i, j - 1]]]; if (lang === 'py') c.push(c.shift()); return [c.find(z => z[0] === t[i][j])[1]]; }, sum: (E) => { const s = E.at(-1)[0]; return s[0] + s[1] + E.reduce((n, [a, b]) => n + (a[0] < b[0] && a[1] < b[1] ? x[b[0] - 1] !== y[b[1] - 1] : 1), 0) === t[x.length][y.length]; } }; }],
+    'C-014': ['m', () => { const n = I(3, 5), p = Array.from({ length: n + 1 }, () => I(1, 9)), best = (i, j) => { if (i === j) return [0, null]; let b = [Infinity]; for (let k = i; k < j; k++) { const c = best(i, k)[0] + best(k + 1, j)[0] + p[i - 1] * p[k] * p[j]; if (c < b[0]) b = [c, k]; } return b; };
+      const leaf = (i, j) => { const k = best(i, j)[1]; return k === null ? [] : [[[i, k], [i, j]], [[k + 1, j], [i, j]], ...leaf(i, k), ...leaf(k + 1, j)]; };
+      return { in: `${n}\n${p.join(' ')}\n`, goal: [1, n], last: (i, j) => { const k = best(i, j)[1]; return [[i, k], [k + 1, j]]; }, sum: (E) => K(E.map(x => [x.join('>')])) === K(leaf(1, n).map(x => [x.join('>')])) }; }] };
+  for (const [id, [nm, mk]] of Object.entries(T)) for (const lang of ['cpp', 'py']) { const src = P(id).ref[lang], iv = indexVars(src), cs = Array.from({ length: 8 }, mk), rs = await runJob({ lang, mode: 'trace', src, inputs: cs.map(c => c.in), opt: { maxSteps: 3000 } }); let e = '', cnt = 0;
+    rs.forEach((r, q) => { const f = flowIndex(r.steps), c = cs[q], k = new Map(), end = new Map(); let A = null, ai = 0; if (!r.ok || r.truncated) e ||= '最後まで動かない';
+      r.steps.forEach((s, i) => { const a = arrays(s, iv).find(z => z.names.has(nm)); if (!a) return; A = a; ai = i; const x = f(i, a); if (!x) return; cnt++; const id2 = x.to.join(), n = k.get(id2) || 0; k.set(id2, n + 1); if (!x.sel) { e ||= `${c.in} ${id2} 見分けられない`; return; } if (c.want && K(c.want(...x.to, n, lang)) !== K(x.sel)) e ||= `${c.in} ${id2}←${K(x.sel)}`; end.set(id2, x); });
+      if (c.last) for (const [z, x] of end) if (K(c.last(...x.to)) !== K(x.sel)) e ||= `${c.in} ${z}←${K(x.sel)}`;
+      const p = f.path(ai, A); if (!p || p.cut || p.goal.join() !== c.goal.join() || !p.edges.length || !c.sum(p.edges)) e ||= `道すじ ${c.in} ${JSON.stringify(p?.edges)} ${p?.cut}`; });
+    ok(!e && cnt > 40, `${id} ${lang} の選ばれたマスと道すじ：${e || cnt}`); }
+  // 見分けられないときは，選んだと言わない（自作の関数に渡した・1手で2つ書いた）。負けた側・条件・添字は除く
+  const see = async (lang, src) => { const [r] = await runJob({ lang, mode: 'trace', src }), f = flowIndex(r.steps), iv = indexVars(src); return r.ok ? r.steps.flatMap((s, i) => arrays(s, iv).filter(a => a.names.has('a')).map(a => f(i, a)).filter(Boolean)).map(x => `${x.to}←${x.sel ? x.sel.join(' ') : '?'}`).join('|') : r.error.msg; };
+  const c = (body, pre = '') => `#include <algorithm>\n#include <vector>\n${pre}\nint a[3][3]={{1,2,0},{4,5,6}};\nint main(){\n${body}\n}`;
+  for (const [nm, got, want] of [
+    ['三項演算子', await see('cpp', c('a[2][0]=a[0][0]>a[0][1]?a[1][0]:a[1][1];')), '2,0←1,1'],
+    ['3つの max', await see('cpp', c('a[2][0]=std::max({a[0][0],a[1][2],a[1][0]});')), '2,0←1,2'],
+    ['入れ子の max と足し算', await see('cpp', c('a[2][0]=std::max(a[0][0],std::min(a[1][0],a[1][1])+1)+a[0][1];')), '2,0←0,1 1,0'],
+    ['添字に使ったマス', await see('cpp', c('a[2][1]=a[1][a[0][0]];')), '2,1←1,1'],
+    ['途中の変数', await see('cpp', c('int t=std::max(a[0][0],a[1][0]);\nint u=t+1;\na[2][2]=u;')), '2,2←1,0'],
+    ['if で比べてから入れる', await see('cpp', c('a[2][2]=a[0][0];\nif(a[2][2]<a[1][1]) a[2][2]=a[1][1];')), '2,2←0,0|2,2←1,1'],
+    ['自作の関数', await see('cpp', c('a[2][2]=mx(a[0][0],a[1][1]);', 'int mx(int x,int y){return x>y?x:y;}')), '2,2←?'],
+    ['Python の if 式と添字', await see('py', 'a = [[1, 2, 0], [4, 5, 6], [0, 0, 0]]\na[2][0] = a[1][0] if a[0][0] > a[0][1] else a[1][1]\na[2][1] = a[1][a[0][0]]\na[2][2] = max(a[0][0], min(a[1][0], a[1][1]) + 1) + a[0][1]\nprint(a)'), '2,0←1,1|2,1←1,1|2,2←0,1 1,0'],
+    ['Python の行の最大', await see('py', 'a = [[1, 9, 9], [0, 0, 0]]\na[1][0] = max(a[0])\na[1][1] = min(a[0][k] + k for k in range(3) if a[0][k] > 1)\nprint(a)'), '1,0←0,1|1,1←0,1'],
+  ]) ok(got === want, `選ばれたマス：${nm}：${got}（正しくは ${want}）`); }
 // ラムダが値でキャプチャした変数は「写し」として出る。参照キャプチャは出さない
 { const [r] = await runJob({ lang: 'cpp', mode: 'trace', src: '#include <cstdio>\n#include <vector>\nint main(){\n  int k=3; std::vector<int> v={1,2};\n  auto f=[k,v](int x){\n    return k+x+v[0];\n  };\n  k=10; v[0]=99;\n  auto g=[&k](int x){ return k+x; };\n  auto h=[=](int k) mutable { v[0]+=k; return v[0]; };\n  printf("%d %d %d %d",f(1),g(1),h(1),h(1));\n}' }); const fr = (l) => r.steps.filter(s => s.l === l && s.fr.at(-1).fn === 'ラムダ').map(s => s.fr.at(-1).v.map(x => `${x[0]}=${text(x[1])}${x[3] || ''}`).join(' '));
   ok(r.out === '5 11 100 101' && fr(6).length && fr(6).every(x => x === 'x=1 k=3cap v=[1, 2]cap'), `値キャプチャ ${fr(6)}`); ok(fr(9).every(x => x === 'x=1'), `参照キャプチャ ${fr(9)}`); ok(fr(10)[0] === 'k=1 v=[99, 2]cap' && fr(10).at(-1) === 'k=1 v=[101, 2]cap', `mutable と，引数に隠れた変数 ${fr(10)}`); }
