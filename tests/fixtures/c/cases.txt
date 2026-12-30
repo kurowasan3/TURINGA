@@ -1,0 +1,309 @@
+=== scanf_u|c|4000000000 7
+unsigned a,b; int n=scanf("%u%u",&a,&b); printf("%d %u %u\n",n,a,b);
+=== scanf_x|c|ff 1A
+unsigned a,b; int n=scanf("%x %x",&a,&b); printf("%d %u %u\n",n,a,b);
+=== scanf_w1|c|10110
+int a,b,c; int n=scanf("%1d%1d%1d",&a,&b,&c); printf("%d %d%d%d\n",n,a,b,c);
+=== scanf_3s|c|abcdef
+char a[4],b[9]; int n=scanf("%3s%s",a,b); printf("%d %s %s\n",n,a,b);
+=== scanf_set|c|hello world\n12
+char a[40]; int k; int n=scanf("%[^\n]%d",a,&k); printf("%d %s %d\n",n,a,k);
+=== scanf_star|c|1 2 3
+int a,b; int n=scanf("%d%*d%d",&a,&b); printf("%d %d %d\n",n,a,b);
+=== scanf_lit|c|3,4
+int a,b; int n=scanf("%d,%d",&a,&b); printf("%d %d %d\n",n,a,b);
+=== scanf_fail|c|x
+int a=5; int n=scanf("%d",&a); printf("%d %d\n",n,a); char c; scanf("%c",&c); printf("%c\n",c);
+=== scanf_eof|c|
+int a=5; printf("%d\n",scanf("%d",&a)==EOF);
+=== scanf_n|c|1 2 3
+int a,s=0; while(scanf("%d",&a)==1)s+=a; printf("%d\n",s);
+=== g_round|c
+printf("%g %g %g %g\n",1234565.0,0.5,2.5,1e100); printf("%.1g %.2g %.0e %.0f %.0f %.0f %.1f %.2f\n",2.5,1.25,2.5,0.5,1.5,2.5,0.25,2.675); printf("%e %E\n",12345.678,0.00012);
+=== g_misc|c
+printf("%g %g %g %g %g\n",100000.0,1000000.0,0.0001,0.00001,123456789.0); printf("[% f] [%+.2f] [%08.3f] [%-10.2f] [%#x] [%#o] [%5.3d]\n",1.5,2.0,-3.14159,2.5,255,8,7);
+=== fmt_misc|c
+printf("[%5s] [%-5s] [%.2s] [%c] [%5c] [%%] [%05d] [%+d] [% d]\n","ab","ab","abcdef",'x','y',-42,5,5); printf("%hhd %hd %ld %lld %zu %u\n",(char)200,(short)40000,123456789012L,-5LL,sizeof(int),-1); printf("%x %X %o %lx\n",255,-1,64,0xffffffffffL);
+=== intdiv|c
+int a=-7,b=2; printf("%d %d %d %d\n",a/b,a%b,7/-2,7%-2); unsigned u=-7; printf("%u %u\n",u/2,u%5); long long q=-7; printf("%lld %lld\n",q/2,q%3);
+=== shl_ll|c
+long long a=1; printf("%lld %lld\n",a<<40,(a<<62)>>60); unsigned long long u=1; printf("%llu\n",u<<63);
+=== shr_neg|c
+int a=-16; printf("%d %u\n",a>>2,(unsigned)a>>28); long long b=-16; printf("%lld\n",b>>2);
+=== promo|c
+unsigned char a=200,b=100; int c=a+b; unsigned char d=a+b; printf("%d %d %d\n",c,d,(a+b)>255); char e=127; e++; printf("%d\n",e); short s=32767; s++; printf("%d\n",s);
+=== signed_unsigned|c
+int a=-1; unsigned b=1; printf("%d %d\n",a<b,a>b); long long l=-1; printf("%d\n",l<b); printf("%d\n",(int)(sizeof(int)>-1));
+=== mixed|c
+int a=7; double d=a/2; double e=a/2.0; float f=0.1f; printf("%f %f %.10f %d\n",d,e,f,f==0.1); printf("%.10f\n",f*3); 
+=== f2i|c
+double d=-3.99; int a=d; unsigned char c=(int)300.7; printf("%d %d %lld\n",a,c,(long long)1e15);
+=== comma_cond|c
+int i,j; for(i=0,j=10;i<j;i++,j--); printf("%d %d %d\n",i,j,(1,2)); int x=5; x+=x++ > 4 ? 1:2; 
+=== switchft|c
+for(int i=0;i<5;i++){switch(i){case 0:printf("a");case 1:printf("b");break;case 3:printf("d");default:printf("z");}} printf("\n");
+=== arr2d|c
+int a[2][3]={{1,2},{4}}; int b[]={1,2,3}; char s[]="hey"; printf("%d %d %d %zu %zu\n",a[0][2],a[1][0],a[1][2],sizeof b/sizeof b[0],sizeof s); int (*p)[3]=a; printf("%d\n",p[1][0]);
+=== desig|c
+struct P{int x,y;}; struct P p={.y=3}; int a[5]={[2]=7,8}; printf("%d %d %d %d\n",p.x,p.y,a[2],a[3]);
+=== structcopy|c
+struct S{int a[3];char c;double d;}; struct S p={{1,2,3},'c',1.5},q=p; q.a[1]=9; printf("%d %d %zu\n",p.a[1],q.a[1],sizeof(struct S));
+=== memmove|c
+char a[10]="abcdefg"; memmove(a+1,a,5); printf("%s\n",a);
+=== fptr|c
+#include <stdio.h>
+#include <stdlib.h>
+int c(const void*a,const void*b){return *(int*)a-*(int*)b;} int add(int a,int b){return a+b;}
+int main(){int a[]={3,1,2};qsort(a,3,4,c);int(*f)(int,int)=add;printf("%d%d%d %d\n",a[0],a[1],a[2],f(1,2));return 0;}
+=== static|c
+#include <stdio.h>
+int g; int f(void){static int n=10; return n++;}
+int main(){f();f();printf("%d %d\n",f(),g);return 0;}
+=== enum|c
+enum E{A,B=5,C}; enum E e=C; printf("%d %d\n",A,e);
+=== bitops|c
+unsigned a=0xF0F0F0F0u; printf("%u %d %d\n",~a,~0,5^3); int m=0x7fffffff; printf("%d\n",m&-m); printf("%llu\n",18446744073709551615ULL);
+=== ulovf|c
+unsigned a=4000000000u; a+=1000000000u; printf("%u\n",a); unsigned b=65536; printf("%u\n",b*b); unsigned c=4000000000u; printf("%u\n",c*c); unsigned long long x=1ull<<63; printf("%llu\n",x*3);
+=== hexchar|c
+char c='\x41'; char d='\101'; printf("%c%c %d %s\n",c,d,'\n',"a\tb\\\"" "cat");
+=== macro|c
+#include <stdio.h>
+#define SQ(x) x*x
+#define MAX(a,b) ((a)>(b)?(a):(b))
+#define N 3
+int main(){printf("%d %d %d\n",SQ(1+2),MAX(N,2),N);return 0;}
+=== mod_neg_ll|c
+long long a=-1000000007LL*3; printf("%lld\n",a%1000000007LL); printf("%lld\n",(a%7+7)%7);
+=== math|c
+printf("%.6f %.6f %.6f %d\n",sqrt(2),pow(2,0.5),fmod(-7,3),(int)floor(-1.5)); printf("%f %f %f\n",round(-2.5),ceil(1.2),log2(8)); printf("%f\n",1.0/3);
+=== dowhile|c
+int i=0; do{i++; if(i==3)continue; if(i>5)break;}while(i<10); printf("%d\n",i);
+=== ptrarith|c
+int a[5]={1,2,3,4,5}; int*p=a+1,*q=&a[4]; printf("%d %d %d\n",(int)(q-p),*(p+2),*q--); printf("%d\n",*q); char*c=(char*)a; printf("%d\n",c[4]);
+=== longint|c
+long a=1L<<40; int b=(int)(a+5); printf("%ld %d\n",a,b); size_t n=3; for(size_t i=n;i-->0;)printf("%zu",i); printf("\n");
+=== cin_u|cpp|4000000000 5
+unsigned a; int b; cin>>a>>b; cout<<a<<" "<<b<<"\n";
+=== cin_fail|cpp|1 2 x
+int a,s=0; while(cin>>a)s+=a; cout<<s<<"\n";
+=== cin_ovf|cpp|99999999999 5
+int a=0,b=0; cin>>a; cout<<a<<" "<<cin.fail()<<"\n";
+=== cout_dbl|cpp
+cout<<1.0<<" "<<0.1+0.2<<" "<<1e6<<" "<<1234567.0<<" "<<1234565.0<<" "<<fixed<<setprecision(2)<<2.345<<" "<<1.005<<"\n";
+=== vec|cpp
+vector<int> v={3,1,2}; sort(v.begin(),v.end()); v.insert(v.begin()+1,9); v.erase(v.begin()); for(auto x:v)cout<<x<<" "; cout<<v.size()<<" "<<v.back()<<"\n"; vector<vector<int>> g(3,vector<int>(2,7)); auto h=g; h[1][1]=0; cout<<g[1][1]<<h[1][1]<<"\n";
+=== map|cpp
+map<string,int> m; m["b"]=2; m["a"]++; m["a"]+=5; for(auto&[k,v]:m)cout<<k<<v<<" "; cout<<m.count("z")<<m.size()<<"\n"; auto it=m.find("a"); cout<<it->second<<"\n"; m.erase("a"); cout<<(m.begin()->first)<<"\n";
+=== mapit|cpp
+map<int,int> m; for(int i=0;i<5;i++)m[i*3%5]=i; for(auto it=m.begin();it!=m.end();++it)cout<<it->first<<":"<<it->second<<" "; auto l=m.lower_bound(2); cout<<l->first; auto u=m.upper_bound(4); cout<<(u==m.end())<<" "<<m.rbegin()->first<<"\n";
+=== set|cpp
+set<int> s={3,1,2,3}; cout<<s.size()<<*s.begin()<<*s.rbegin()<<" "; s.erase(s.begin()); for(int x:s)cout<<x; cout<<"\n"; multiset<int> t={1,1,2}; t.erase(t.find(1)); cout<<t.size()<<t.count(1)<<"\n";
+=== pq|cpp
+priority_queue<int> q; q.push(1);q.push(5);q.push(3); cout<<q.top(); q.pop(); cout<<q.top()<<"\n"; priority_queue<pair<int,int>,vector<pair<int,int>>,greater<pair<int,int>>> r; r.push({2,1});r.push({1,9}); cout<<r.top().first<<r.top().second<<"\n";
+=== str|cpp
+string s="hello"; s+=" world"; cout<<s.substr(0,5)<<s.size()<<s.find("wor")<<(s.find("zz")==string::npos)<<"\n"; reverse(s.begin(),s.end()); cout<<s<<" "<<stoi("42")+1<<to_string(3.5)<<" "<<(s<"z")<<"\n"; s.pop_back(); s.push_back('!'); cout<<s<<" "<<s[0]<<"\n";
+=== getline|cpp|3\nabc def\nx
+int n; cin>>n; string s; getline(cin,s); getline(cin,s); cout<<s<<"\n"; 
+=== lambda|cpp
+int k=3; auto f=[k](int x){return x*k;}; auto g=[&](int x){k+=x;return k;}; g(2); cout<<f(2)<<k<<"\n"; function<int(int)> fib=[&](int n){return n<2?n:fib(n-1)+fib(n-2);}; cout<<fib(10)<<"\n";
+=== struct_ctor|cpp
+#include <iostream>
+using namespace std;
+struct A{int x;A(int x=1):x(x){cout<<"c"<<x;}~A(){cout<<"d"<<x;}int get()const{return x;}bool operator<(const A&o)const{return x<o.x;}};
+int main(){A a,b(2);{A c(3);}cout<<(a<b)<<a.get()<<"\n";A*p=new A(4);delete p;cout<<"\n";return 0;}
+=== tmpl|cpp
+#include <iostream>
+template<class T> T mx(T a,T b){return a>b?a:b;}
+int main(){std::cout<<mx(1,2)<<mx(1.5,0.5)<<mx<char>('a','b')<<"\n";return 0;}
+=== refs|cpp
+#include <iostream>
+using namespace std;
+void sw(int&a,int&b){int t=a;a=b;b=t;} int sum(const int*a,int n){return n?a[0]+sum(a+1,n-1):0;}
+int f(int x){return 1;} int f(double x){return 2;}
+int main(){int a=1,b=2;sw(a,b);cout<<a<<b<<f(1)<<f(1.0)<<"\n";int z[]={1,2,3};cout<<sum(z,3)<<"\n";return 0;}
+=== deque|cpp
+deque<int> d; d.push_back(1);d.push_front(0);d.push_back(2); cout<<d.front()<<d.back()<<d[1]; d.pop_front(); cout<<d.size()<<"\n"; stack<int> s; s.push(1);s.push(2); cout<<s.top(); s.pop(); cout<<s.size()<<s.empty()<<"\n"; queue<int> q; q.push(4);q.push(6); cout<<q.front()<<q.back()<<"\n";
+=== listsum|cpp
+int s=0; for(int x:{1,2,3})s+=x; cout<<s<<"\n"; int a[3]={1,2,3}; for(int&x:a)x*=2; cout<<a[2]<<"\n"; string t="ab"; for(char c:t)cout<<(char)(c+1); cout<<endl;
+=== umap|cpp
+unordered_map<string,int> m; m["x"]=1; m["y"]+=2; cout<<m["x"]+m["y"]<<m.count("q")<<m.size()<<"\n"; unordered_set<int> s={1,2,2}; cout<<s.size()<<"\n";
+=== ll|cpp
+long long a=1LL<<40; int b=1<<20; long long c=(long long)b*b; cout<<a<<" "<<c<<" "<<(a>c)<<" "<<a%1000007<<"\n"; unsigned long long h=14695981039346656037ULL; h^=97; h*=1099511628211ULL; cout<<h<<"\n"; 
+=== swap_str|cpp
+string a="abc",b="xyz"; swap(a,b); cout<<a<<b<<"\n"; vector<string> v={"b","a"}; swap(v[0],v[1]); cout<<v[0]<<"\n"; cout<<(a==b)<<(a+"!"+b)<<a.length()<<"\n";
+=== minmax|cpp
+cout<<min(3,2)<<max(2.5,1.0)<<abs(-3)<<abs(-2.5)<<" "<<sqrt(16)<<" "<<pow(2,10)<<" "<<INT_MAX<<" "<<LLONG_MIN<<"\n";
+=== castround|cpp
+double x=2.5; cout<<(int)x<<static_cast<int>(-x)<<round(x)<<floor(-x)<<" "<<7/2<<7/2.0<<" "<<char('a'+1)<<"\n";
+=== nested|cpp
+struct E{int to,w;}; vector<vector<E>> g(3); g[0].push_back({1,5}); g[0].push_back({2,7}); for(auto&e:g[0])cout<<e.to<<e.w<<" "; cout<<g[1].empty()<<"\n"; vector<bool> b(3,false); b[1]=true; cout<<b[1]<<b[0]<<"\n";
+=== oct|cpp
+int a=010,b=0b101,c=0xFf,d=1'000; cout<<a<<b<<c<<d<<" "<<'\0'+0<<" "<<int('\012')<<"\n";
+=== shortcirc|cpp
+int c=0; auto f=[&](bool r){c++;return r;}; if(f(false)&&f(true)){} if(f(true)||f(true)){} cout<<c<<"\n";
+=== eraseloop|cpp
+set<int> s={1,2,3,4}; for(auto it=s.begin();it!=s.end();){if(*it%2)it=s.erase(it);else ++it;} for(int x:s)cout<<x; cout<<"\n"; 
+=== ifcond|c
+#include <stdio.h>
+#define N 2
+#if N > 3
+#define V 1
+#else
+#define V 2
+#endif
+int main(){printf("%d\n",V);return 0;}
+=== ifdefined|c
+#include <stdio.h>
+#if defined(FOO)
+#define V 1
+#else
+#define V 2
+#endif
+int main(){printf("%d\n",V);return 0;}
+=== elif|c
+#include <stdio.h>
+#define N 2
+#if N == 1
+#define V 1
+#elif N == 2
+#define V 2
+#else
+#define V 3
+#endif
+int main(){printf("%d\n",V);return 0;}
+=== charcmp|c
+char c=200; printf("%d\n",c==200); unsigned char u=200; printf("%d\n",u==200);
+=== ternmix|c
+int x=1; printf("%.1f\n",x?1:2.0); printf("%zu\n",sizeof(x?1:2.0));
+=== sizeofs|c
+struct A{char c;int i;char d;};struct B{char c;long long l;char d;}; printf("%zu %zu %zu %zu %zu\n",sizeof(struct A),sizeof(struct B),sizeof(char),sizeof(long),sizeof(void*));
+=== compound|c
+int a=5; a+=3.7; printf("%d\n",a); a*=1.5; printf("%d\n",a); unsigned char c=250; c+=10; printf("%d\n",c); int b=10; b/=3; b<<=2; b%=5; printf("%d\n",b); a=-17; a>>=2; printf("%d\n",a);
+=== chain|c
+int a,b,c; a=b=c=4; a=(b+=2)*c; printf("%d%d%d\n",a,b,c);
+=== incptr|c
+int a[]={1,2,3}; int*p=a; int x=*p++; int y=*++p; int z=(*p)++; printf("%d%d%d%d\n",x,y,z,a[2]);
+=== ptrptr|c
+int a=1,*p=&a,**q=&p; **q=5; int b=2; *q=&b; printf("%d%d\n",a,*p);
+=== struct_arr|c
+struct P{char n[8];int s;}; struct P a[2]={{"ab",1},{"cd",2}}; struct P t=a[0]; a[0]=a[1]; a[1]=t; printf("%s%d%s%d\n",a[0].n,a[0].s,a[1].n,a[1].s);
+=== structret|c
+#include <stdio.h>
+struct V{int x,y;}; struct V add(struct V a,struct V b){a.x+=b.x;a.y+=b.y;return a;}
+int main(){struct V a={1,2},b={3,4};struct V c=add(add(a,b),b);printf("%d%d%d\n",c.x,c.y,a.x);return 0;}
+=== arrparam|c
+#include <stdio.h>
+void f(int a[],int n){a[0]=9;printf("%zu ",sizeof(a));} void g(int a[][3]){a[1][2]=7;}
+int main(){int a[3]={1,2,3},b[2][3]={0};f(a,3);g(b);printf("%d%d\n",a[0],b[1][2]);return 0;}
+=== shadow|c
+int x=1; {int x=2; {int x=3; printf("%d",x);} printf("%d",x);} printf("%d\n",x); for(int x=0;x<1;x++)printf("%d\n",x);
+=== globals|c
+#include <stdio.h>
+int g=5,arr[4]={1,2},*p=&g; const char*names[]={"a","bb"}; double d=1.5;
+int main(){printf("%d%d%d%s%.1f\n",*p,arr[1],arr[3],names[1],d);return 0;}
+=== getchar|c|ab\nc
+int c,n=0; while((c=getchar())!=EOF){if(c=='\n')n++;else putchar(toupper(c));} printf("%d\n",n);
+=== uchar_loop|c
+unsigned char c; int n=0; for(c=0;c<200;c+=50)n++; printf("%d\n",n);
+=== negmodu|c
+unsigned a=5; int b=-3; printf("%u %d\n",a+b,(int)(a*b)); printf("%d\n",-1<sizeof(int));
+=== dblzero|c
+double z=0; printf("%f %f\n",1/z,-1/z);
+=== realloc|c
+int*p=malloc(8);p[0]=1;p[1]=2;p=realloc(p,16);p[3]=4;printf("%d%d%d\n",p[0],p[1],p[3]);free(p);
+=== compare_ptr|c
+int a[3]; printf("%d%d\n",&a[1]>&a[0],a==&a[0]);
+=== inthex|c
+printf("%d %u %lld\n",0xFFFFFFFF,0xFFFFFFFF,(long long)0xFFFFFFFF); int x=0x80000000; printf("%d\n",x);
+=== oct_esc2|c
+printf("\101\60\0x",1); printf("%zu\n",sizeof("a\0b"));
+=== funcproto|c
+#include <stdio.h>
+int even(int);int odd(int n){return n?even(n-1):0;}int even(int n){return n?odd(n-1):1;}
+int main(){printf("%d%d\n",even(10),odd(7));return 0;}
+=== typedefn|c
+#include <stdio.h>
+#include <stdlib.h>
+typedef struct N{int v;struct N*l,*r;}N; N*ins(N*t,int v){if(!t){t=calloc(1,sizeof(N));t->v=v;return t;}if(v<t->v)t->l=ins(t->l,v);else t->r=ins(t->r,v);return t;} void p(N*t){if(t){p(t->l);printf("%d ",t->v);p(t->r);free(t);}}
+int main(){N*t=NULL;int a[]={5,2,8,1};for(int i=0;i<4;i++)t=ins(t,a[i]);p(t);puts("");return 0;}
+=== g_ties|c
+printf("%g %g %.3g %.2e %.0f %.3f\n",0.5,1234575.0,1.125,1.125,3.5,0.0005); printf("%.1f %.1f %.10g\n",0.05,-0.25,0.1);
+=== elide|c
+int b[2][3]={0}; int c[2][3]={1,2,3,4}; int d[2][2]={{1},2,3}; printf("%d%d%d%d%d%d%d\n",b[1][2],c[0][2],c[1][0],c[1][1],d[0][1],d[1][0],d[1][1]); struct P{int x,y;}; struct P a[2]={1,2,3}; printf("%d%d%d%d\n",a[0].x,a[0].y,a[1].x,a[1].y); struct L{struct P p,q;char s[3];int z;}; struct L l={1,2,3,4,"ab",5}; printf("%d%d%s%d\n",l.p.y,l.q.x,l.s,l.z); struct P k=a[0],m[2]={k,k}; printf("%d\n",m[1].y);
+=== unsz|c
+int a[][3]={{1,2,3},{4,5}}; printf("%zu %d\n",sizeof a/sizeof a[0],a[1][1]);
+=== unsz_elide|c
+int a[][2]={1,2,3,4,5}; printf("%zu %d\n",sizeof a/sizeof a[0],a[2][0]);
+=== scan_ws|c|3 ,4
+int a=0,b=0; int n=scanf("%d,%d",&a,&b); printf("%d %d %d\n",n,a,b);
+=== scan_iox|c|0x1f 010 17 -5
+int a,b; unsigned c; long long d; int n=scanf("%i %i %o %lld",&a,&b,&c,&d); printf("%d %d %d %u %lld\n",n,a,b,c,d);
+=== scan_set2|c|abc123,xy z
+char a[9],b[9]; int k; int n=scanf("%[a-z]%d,%8[^ ]",a,&k,b); printf("%d %s %d %s\n",n,a,k,b);
+=== scan_c3|c|abcdef
+char a[4]={0},c; int n=scanf("%3c%c",a,&c); printf("%d %s %c\n",n,a,c);
+=== scan_dbl|c|1.5 2e3 .5
+double a,b; float f; int n=scanf("%lf%le%f",&a,&b,&f); printf("%d %g %g %g\n",n,a,b,f);
+=== scan_neg_u|c|-1
+unsigned a; scanf("%u",&a); printf("%u\n",a);
+=== scan_short|c|300 -7
+short s; signed char c; int n=scanf("%hd %hhd",&s,&c); printf("%d %d %d\n",n,s,c);
+=== scan_partial|c|1 x
+int a=0,b=9; int n=scanf("%d%d",&a,&b); printf("%d %d %d\n",n,a,b);
+=== ifnest|c
+#include <stdio.h>
+#define A 1
+#if 0
+#if A
+#error x
+#else
+int bad1(
+#endif
+#elif defined(A) && A*2==2 && !defined B
+#define V 7
+#else
+int bad2(
+#endif
+#ifndef V
+int bad3(
+#elif V > 100
+int bad4(
+#else
+#define W 8
+#endif
+int main(){printf("%d%d\n",V,W);return 0;}
+=== fltcmp|c
+float a=0.1f; printf("%d %d %d\n",a==0.1f,a==0.1,0.1f+0.2f==0.3f);
+=== cap_val|cpp
+int x=1; auto f=[x]{return x;}; auto g=[=]{return x+1;}; auto h=[&]{return x;}; auto k=[=,&x]{return x;}; x=10; cout<<f()<<g()<<h()<<k()<<"\n"; vector<int> v={1,2}; auto z=[v]{return v.size();}; v.push_back(3); cout<<z()<<"\n"; int c=0; auto m=[c]()mutable{return ++c;}; m(); cout<<m()<<c<<"\n";
+=== cap_ret|cpp
+#include <iostream>
+#include <functional>
+#include <vector>
+using namespace std;
+function<int(int)> adder(int k){return [k](int x){return x+k;};}
+function<int()> nest(int a){return [=]{ int b=a+1; auto g=[=]{return a*10+b;}; return g(); };}
+int main(){auto a=adder(5),b=adder(7);cout<<a(1)<<b(1)<<nest(3)()<<"\n";vector<function<int()>> fs;for(int i=0;i<3;i++)fs.push_back([i]{return i;});for(auto&f:fs)cout<<f();int z=4;int&r=z;auto q=[r]{return r;};z=5;cout<<q()<<"\n";string s="ab";auto t=[s]{return s+"c";};s="zz";cout<<t()<<"\n";return 0;}
+=== cap_sort|cpp
+vector<int> w={3,1,2},id={0,1,2}; sort(id.begin(),id.end(),[w](int a,int b){return w[a]<w[b];}); for(int i:id)cout<<i; cout<<"\n"; int lim=2;
+=== cinget|cpp|a b\ncd
+char c; cin.get(c); cout<<c; c=cin.get(); cout<<(int)c; cin.ignore(); cin.ignore(100,'\n'); cout<<(char)cin.peek(); string s; getline(cin,s); cout<<s<<cin.eof()<<cin.fail()<<"\n"; cout.precision(3); cout<<3.14159<<" "; cout.width(4); cout<<7<<"\n";
+=== cinfail0|cpp|abc
+int a=7; cin>>a; cout<<a<<cin.fail(); cin.clear(); string s; cin>>s; cout<<s<<cin.good()<<"\n";
+=== cineof|cpp|5
+int a=7,b=8; cin>>a>>b; cout<<a<<b<<cin.eof()<<cin.fail()<<"\n";
+=== multi|cpp
+multimap<int,int> m={{1,2},{1,3}}; multiset<int> s={1,1}; set<int> t={2,2,1}; map<int,int> u={{1,2},{1,3}}; cout<<m.size()<<s.size()<<t.size()<<u.size()<<u[1]<<"\n"; vector<int> v={3,3,1}; set<int> q(v.begin(),v.end()); cout<<q.size()<<"\n";
+=== accd|cpp
+vector<double> v={0.5,0.6,0.9}; cout<<accumulate(v.begin(),v.end(),0)<<" "<<accumulate(v.begin(),v.end(),0.0)<<"\n";
+=== fold_shl|c
+printf("%lld %d %u\n",1LL<<40,1<<10,1u<<31); printf("%d\n",(int)(5u-7u)); long long x=1; x<<=33; x>>=1; printf("%lld\n",x); unsigned long long z=~0ULL; printf("%llu %llx\n",z>>60,z);
+=== cast_u|c
+double d=3e9; unsigned u=(unsigned)d; unsigned long long q=(unsigned long long)1.5e19; printf("%u %llu %d\n",u,q,(int)-2147483648.0);
+=== rowstr|c
+char s[]="abc"; s[0]='x'; char*p=s; p[1]='y'; const char*q="lit"; printf("%s%s\n",s,q); char n[3][5]={"ab","cd"}; printf("%s%s\n",n[0],n[1]);
+=== flex|c
+struct A{char c;double d;int i;}; struct A*a=malloc(3*sizeof(struct A)); for(int i=0;i<3;i++){a[i].c='a';a[i].d=i;a[i].i=i;} struct A b=a[2]; a[0]=b; printf("%g\n",a[0].d); free(a);
+=== roman|c
+char*p="abc"; char b[4]; memcpy(b,p,4); printf("%s\n",b); for(char*q=p;*q;q++)putchar(*q-32); puts("");
