@@ -1,5 +1,5 @@
 // 計算量の解析：実測（n を増やして基本演算の数とメモリを数える）の当てはめと，ソースの形からの目安
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 const lg = (n) => Math.log2(Math.max(n, 1));
 export const MODELS = [
   { id: '1', name: 'O(1)', f: () => 1 }, { id: 'log', name: 'O(log n)', f: (n) => lg(n) }, { id: 'sqrt', name: 'O(√n)', f: (n) => Math.sqrt(n) },
@@ -26,7 +26,8 @@ export function fit(pts) {
   const pick = cand.find(x => x.err <= Math.max(best * 1.35, best + 0.012)); const k = pts.length - 1;
   const slope = Math.log(pts[k].y / pts[k >> 1].y) / Math.log(pts[k].n / pts[k >> 1].n);
   const rival = cand.filter(x => x !== pick && x.err < (pick?.err ?? 0) + 0.03).map(x => x.name);
-  return pick ? { ...pick, slope, sure: pick.err < 0.08 && rival.length === 0, rival, all: out } : { name: '決められません', err: best, slope, sure: false, rival: [], all: out, f: null };
+  // 誤差が大きいときは，いちばん近い式でも「この増え方」とは言えない
+  return pick && pick.err <= 0.2 ? { ...pick, slope, sure: pick.err < 0.05 && rival.length === 0, rival, all: out } : { name: '決められません', err: best, slope, sure: false, rival: [], all: out, f: null };
 }
 // ソースの形からの目安：ループの頭の書き方から1重ごとの回り方を推し，入れ子の積の最大を取る。再帰は呼び出しの数だけ示す
 export function staticEstimate(st) {

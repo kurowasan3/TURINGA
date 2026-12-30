@@ -9,7 +9,7 @@
   "theme": "失敗関数を求める",
   "topic": "失敗関数を求める",
   "statement": {
-   "tex": "文字列 $P$ の先頭 $i$ 文字について，自分自身を除く「接頭辞でも接尾辞でもある部分」の最大の長さを $f_i$ とする。\\begin{enumerate}\n\\item $P=ababaca$ のとき $(f_1,\\dots,f_7)$ を求めよ。\n\\item $P$ の長さを $m$ とすると，$m-f_m$ は $P$ の最小の周期になる。$P=abcabcab$ の最小の周期を求めよ。\n\\end{enumerate}"
+   "tex": "文字列 $P$ の先頭 $i$ 文字について，自分自身を除く「接頭辞でも接尾辞でもある部分」の最大の長さを $f_i$ とする。\\begin{enumerate}\n\\item $P=ababaca$ のとき $(f_1,\\dots,f_7)$ を求めよ。\n\\item $P$ の長さを $m$ とすると，$m-f_m$ は $P$ の最小の周期（すべての $1\\le i\\le m-p$ で $P$ の $i$ 文字めと $i+p$ 文字めが等しい最小の $p\\ge1$。$m$ の約数とは限らない）になる。$P=abcabcab$ の最小の周期を求めよ。\n\\end{enumerate}"
   },
   "answer": {
    "tex": "(1) $(0,0,1,2,3,0,1)$ (2) $3$"
@@ -59,7 +59,7 @@
   "theme": "KMP 法の手間",
   "topic": "KMP 法の手間",
   "statement": {
-   "tex": "長さ $n$ の文字列 $T$ の中で長さ $m$ の $P$ を探す。一致している長さ $j$ を持ち，$T$ の次の文字と合わないときは $j\\leftarrow f[j]$（$f[j]<j$）をくり返し，合えば $j$ を1増やして次の文字へ進む。\\begin{enumerate}\n\\item $j\\leftarrow f[j]$ の実行回数が，全体で $n$ 以下であることを証明せよ。\n\\item 1文字進むごとに最初から比べ直す方法で，$T=a^{n}$，$P=a^{m-1}b$ のときの文字の比較の回数を求めよ（$n\\ge m$）。\n\\end{enumerate}"
+   "tex": "長さ $n$ の文字列 $T$ の中で長さ $m$ の $P$ を探す。一致している長さ $j$ を持ち，$T$ の次の文字と合わないときは $j\\leftarrow f[j]$（$f[j]<j$）を，合うか $j=0$ になるまでくり返す。合えば $j$ を1増やし，$j=0$ でも合わなければ $j$ は0のまま，次の文字へ進む。$j=m$ になったら一致を報告し，$j\\leftarrow f[m]$ としてから続ける。\\begin{enumerate}\n\\item $j\\leftarrow f[j]$ の実行回数が，全体で $n$ 以下であることを証明せよ。\n\\item 1文字進むごとに最初から比べ直す方法で，$T=a^{n}$，$P=a^{m-1}b$ のときの文字の比較の回数を求めよ（$n\\ge m$）。\n\\end{enumerate}"
   },
   "answer": {
    "tex": "(1) 解説のとおり (2) $m(n-m+1)$"
