@@ -1187,3 +1187,144 @@ for i in range(1, n + 1):
         f[i][j] = start + L[i] * c[j]
 print(*[f[i][m] + d[m] for i in range(1, n + 1)])
 print(wait)
+@@ C-067 | TC-04 | 2 | 3SAT を独立集合に変えて解く | 式からグラフを作り，グラフの問題を解いて，式の答えを得る | 最悪 O(3ᵐ m) | sat3 | 8 | 4,6,8,10,12 | TC-04-002:式が充足可能であることと，大きさ m の独立集合があることが同じだと証明する:証明で使ったグラフを実際に作り，独立集合から充足する値を取り出す;TC-04-001:還元の向きと，NP の意味を確かめる:3SAT を解くのに独立集合の解き方を使うことで，還元の向きを見る
+## q
+変数 $x_1,\dots,x_k$ と，$m$ 個の節からなる論理式がある。節は3つのリテラル（変数か，その否定）を「または」で結んだもので，1つの節の3つのリテラルの変数はすべて異なる。式は，すべての節を「かつ」で結んだものである。
+この式から，次のようにグラフ $G$ を作る。
+節ごとに，3つのリテラルを表す3頂点を置く（全部で $3m$ 頂点。同じリテラルでも，節がちがえば別の頂点である）。
+同じ節の3頂点は，互いに辺で結ぶ。ちがう節の2頂点は，一方が $x_i$，もう一方が $\lnot x_i$ を表すときに辺で結ぶ。
+$G$ の頂点の数と辺の数を求めよ。また，どの2つも辺で結ばれていない $m$ 個の頂点（大きさ $m$ の独立集合）があるかを調べよ。
+## in
+1行目に $k\ m$。続く $m$ 行に節。リテラル $x_i$ は $i$，$\lnot x_i$ は $-i$ で表す。$3\le k\le20$，$1\le m\le12$。
+## out
+1行目に，頂点の数と辺の数を空白区切りで。
+2行目に，独立集合があれば `YES`，なければ `NO`。
+`YES` のときは3行目に，節1から順に，選んだ頂点が表すリテラルを空白区切りで。選び方がいくつもあるときは，節1でなるべく左のリテラルを選び，その中で節2でなるべく左，…と決めたものにする。
+## sample
+3 2
+1 2 3
+-1 -2 3
+## sample
+4 3
+1 2 3
+-1 -2 4
+-1 -3 -4
+## edge
+3 1
+-3 1 2
+---
+3 8
+1 2 3
+-1 2 3
+1 -2 3
+-1 -2 3
+1 2 -3
+-1 2 -3
+1 -2 -3
+-1 -2 -3
+---
+4 2
+1 2 3
+1 2 3
+---
+20 2
+18 19 20
+-20 -19 -18
+---
+3 4
+1 2 3
+-1 2 3
+-1 -2 3
+-1 -2 -3
+---
+3 7
+1 2 3
+-1 2 3
+1 -2 3
+-1 -2 3
+1 2 -3
+-1 2 -3
+1 -2 -3
+## hints
+頂点に $0$ から $3m-1$ の番号を付けると，頂点 $v$ は節 $\lfloor v/3\rfloor$ のものです。どの2頂点に辺があるかを，表に書いておきます。
+同じ節の3頂点は互いに結ばれているので，独立集合に入るのは1つの節から高々1個です。$m$ 個選ぶなら，どの節からもちょうど1個になります。
+節1から順に1個ずつ選び，前に選んだ頂点と辺があれば次の候補へ進みます。3つともだめなら，前の節に戻って選び直します。
+## exp
+選んだ $m$ 個のリテラルを真にすると，どの節にも真のリテラルがあります。$x_i$ と $\lnot x_i$ は辺で結ばれていて同時には選ばれないので，矛盾しません。選ばれなかった変数は，どちらの値でもかまいません。例1では $x_1$ と $\lnot x_2$ が選ばれるので，$x_1$ を真，$x_2$ を偽にします。
+このプログラムの後半は，グラフだけを見ていて，式のことを知りません。独立集合を解く方法があれば，それを使って 3SAT も解けるということです。これが「3SAT から独立集合への還元」で，独立集合が 3SAT より易しくはないことを示します。向きを逆にすると，示せることが変わります。
+グラフを作る手間は $O(m^2)$ で，多項式時間です。選んだ $m$ 個が本当に独立集合かも，$O(m^2)$ で確かめられます。時間がかかるのは，選び方を探すところです。
+選び方は $3^m$ 通りあり，この探し方の最悪の手間は指数的です。どんな式でも多項式時間で済む方法は知られていませんが，ないと証明されてもいません。
+## cpp
+#include <iostream>
+#include <vector>
+#include <cstdlib>
+using namespace std;
+
+int m;
+vector<vector<int>> adj;
+vector<int> chosen;
+
+bool solve(int i) {
+    if (i == m) return true;
+    for (int v = 3 * i; v < 3 * i + 3; v++) {
+        bool ok = true;
+        for (int u : chosen)
+            if (adj[u][v]) ok = false;
+        if (!ok) continue;
+        chosen.push_back(v);
+        if (solve(i + 1)) return true;
+        chosen.pop_back();
+    }
+    return false;
+}
+
+int main() {
+    int k;
+    cin >> k >> m;
+    int n = 3 * m, edges = 0;
+    vector<int> lit(n);
+    for (int v = 0; v < n; v++) cin >> lit[v];
+    adj.assign(n, vector<int>(n, 0));
+    for (int u = 0; u < n; u++) {
+        for (int v = u + 1; v < n; v++) {
+            if (u / 3 == v / 3 || lit[u] == -lit[v]) {
+                adj[u][v] = adj[v][u] = 1;
+                edges++;
+            }
+        }
+    }
+    cout << n << " " << edges << "\n";
+    if (solve(0)) {
+        cout << "YES\n";
+        for (int i = 0; i < m; i++) cout << lit[chosen[i]] << (i + 1 < m ? " " : "\n");
+    } else {
+        cout << "NO\n";
+    }
+    return 0;
+}
+## py
+k, m = map(int, input().split())
+lit = []
+for _ in range(m):
+    lit += map(int, input().split())
+n = 3 * m
+adj = [[u != v and (u // 3 == v // 3 or lit[u] == -lit[v]) for v in range(n)] for u in range(n)]
+print(n, sum(map(sum, adj)) // 2)
+
+def solve(chosen):
+    i = len(chosen)
+    if i == m:
+        return chosen
+    for v in range(3 * i, 3 * i + 3):
+        if not any(adj[u][v] for u in chosen):
+            r = solve(chosen + [v])
+            if r is not None:
+                return r
+    return None
+
+r = solve([])
+if r is None:
+    print('NO')
+else:
+    print('YES')
+    print(*[lit[v] for v in r])
