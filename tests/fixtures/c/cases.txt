@@ -307,3 +307,9 @@ char s[]="abc"; s[0]='x'; char*p=s; p[1]='y'; const char*q="lit"; printf("%s%s\n
 struct A{char c;double d;int i;}; struct A*a=malloc(3*sizeof(struct A)); for(int i=0;i<3;i++){a[i].c='a';a[i].d=i;a[i].i=i;} struct A b=a[2]; a[0]=b; printf("%g\n",a[0].d); free(a);
 === roman|c
 char*p="abc"; char b[4]; memcpy(b,p,4); printf("%s\n",b); for(char*q=p;*q;q++)putchar(*q-32); puts("");
+=== expzero|cpp
+double v[]={4.98185e-10,4.98184714290182e-20,5e-10,1e-10,1.5e20,1e100,2.5e-100,12345678901.0,1e10,-7.25e30,1.05e-10,100,1200,0.001,1e-5}; for(double x:v)cout<<x<<" "; cout<<"\n"; for(int p:{1,2,3,10,15,17}){cout.precision(p);for(double x:v)cout<<x<<" ";cout<<"\n";}
+=== expzero_c|c
+double v[]={4.98185e-10,5e-10,1.5e20,1e100,2.5e-100,12345678901.0,-7.25e30,0,100,1200.5}; for(int i=0;i<10;i++)printf("%g %G %e %E %.3g %.15g %.0e|",v[i],v[i],v[i],v[i],v[i],v[i],v[i]); printf("\n%12g|%-12g|%012g|%+g\n",v[0],v[0],v[0],v[0]);
+=== altform|c
+double v[]={5e-10,1e10,0,100,1.5,-2,123456789.0}; for(int i=0;i<7;i++)printf("%#g %#G %#.3g %#.1g %#.0f %#.0e %#.2f|",v[i],v[i],v[i],v[i],v[i],v[i],v[i]); puts("");

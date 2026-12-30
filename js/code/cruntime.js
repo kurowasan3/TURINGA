@@ -3,7 +3,7 @@
 //   SH（影のメモリ）：0=使えない 1=値が入っている 2=解放済み 3=確保したがまだ値がない 4=まだ宣言に来ていない変数（トレースで隠す）
 import { compileC, CErr, SCAN, tname, size, isLinear, isTree, isMap, isStr, agg } from './cparse.js';
 export { CErr, compileC };
-export const FILE_VERSION = '0.1.2';
+export const FILE_VERSION = '0.1.3';
 
 const MEM = 64 << 20, STK = 8 << 20, HEAP0 = 1 << 20;
 let pool = null;
@@ -221,7 +221,7 @@ const fx=(v)=>{FX=v;},prc=(n)=>{PR=n;},stw=(n)=>{SW=n;},stf=(c)=>{SF=String.from
 const inf=(x)=>Number.isNaN(x)?'nan':x===Infinity?'inf':x===-Infinity?'-inf':null;
 // toExponential も，ちょうど中間の値を 0 から遠い方に丸める。偶数への丸めに直す
 const tex=(x,d)=>{const s=x.toExponential(Math.min(d,100));if(d>40)return s;const m=/^(-?\d)\.?(\d*)(e.*)$/.exec(x.toExponential(100)),g=m[2];if(g[d]!=='5'||/[1-9]/.test(g.slice(d+1)))return s;const q=m[1]+(d?'.'+g.slice(0,d):'');return Number(q.at(-1))%2===0?q+m[3]:s;};
-const fmg=(x,p,alt)=>{const q=inf(x);if(q)return q;if(x===0)return Object.is(x,-0)?'-0':'0';p=p||1;const e=Number(x.toExponential(Math.min(p-1,100)).split('e')[1]);let s=e<-4||e>=p?tex(x,p-1):hfix(x,Math.max(0,Math.min(100,p-1-e)));if(!alt&&/\./.test(s))s=s.replace(/\.?0+(?=e|$)/,'');return s.replace(/e([+-])(\d)$/,'e$10$2');};
+const fmg=(x,p,alt)=>{const q=inf(x);if(q)return q;p=p||1;if(x===0)return(Object.is(x,-0)?'-0':'0')+(alt&&p>1?'.'+'0'.repeat(p-1):'');const e=Number(x.toExponential(Math.min(p-1,100)).split('e')[1]);let s=e<-4||e>=p?tex(x,p-1):hfix(x,Math.max(0,Math.min(100,p-1-e)));if(!alt&&/\./.test(s))s=s.replace(/\.?0*(?=e|$)/,'');/* 小数点より後ろの 0 だけを削る。指数の 0（e-10）は削らない */return s.replace(/e([+-])(\d)$/,'e$10$2');};
 const tfx=(x,p)=>{const q=inf(x);if(q)return q;if(Math.abs(x)>=1e21)return BigInt(x).toString()+(p?'.'+'0'.repeat(p):'');return hfix(x,p);};
 // toFixed は正しい丸め（近い方）だが，ちょうど中間の値は 0 から遠い方に丸める。C は偶数への丸めなので合わせる
 const hfix=(x,p)=>{const s=x.toFixed(Math.min(p,100));if(p>20)return s;const t=x*Math.pow(10,p);if(Math.abs(t)<4503599627370496&&Math.abs(t%1)===0.5&&(t/Math.pow(10,p))===x&&Number.isInteger(t*2)){const f=Math.floor(t),r=f%2===0?f:f+1;if(exactHalf(x,p))return(r===0&&x<0?'-':'')+(r/Math.pow(10,p)).toFixed(p);}return s;};
@@ -235,7 +235,8 @@ function fmt(f,as,l,ts){L=l;const s=cstr(f);let k=0;return s.replace(/%([-+ 0#]*
     case'u':r=BigInt.asUintN(ln&&ln[0]!=='h'?64:ln==='hh'?8:ln==='h'?16:32,BigInt(v)).toString();break;
     case'x':case'X':case'o':r=BigInt.asUintN(ln&&ln[0]!=='h'?64:ln==='hh'?8:ln==='h'?16:32,BigInt(v)).toString(c==='o'?8:16);if(c==='X')r=r.toUpperCase();if(P!==undefined)r=r.padStart(P,'0');if(fl0.includes('#')&&v)r=(c==='o'?'0':'0'+c)+r;break;
     case'c':r=String.fromCharCode(Number(v)&255);break;case's':r=cstr(v);if(P!==undefined)r=r.slice(0,P);break;case'p':r=v?hex(Number(v)):'(nil)';break;
-    case'f':case'F':r=tfx(v,P??6);break;case'e':case'E':r=inf(v)||tex(v,P??6).replace(/e([+-])(\d)$/,'e$10$2');if(c==='E')r=r.toUpperCase();break;case'g':case'G':r=fmg(v,P??6);break;}
+    case'f':case'F':r=tfx(v,P??6);break;case'e':case'E':r=inf(v)||tex(v,P??6).replace(/e([+-])(\d)$/,'e$10$2');if(c==='E')r=r.toUpperCase();break;case'g':case'G':r=fmg(v,P??6,fl0.includes('#'));if(c==='G')r=r.toUpperCase();break;}
+  if(fl0.includes('#')&&'fFeEgG'.includes(c)&&!inf(v)&&!r.includes('.'))r=r.replace(/(?=[eE]|$)/,'.');
   if('fFeEgG'.includes(c)&&r[0]!=='-')r=(fl0.includes('+')?'+':fl0.includes(' ')?' ':'')+r;
   if(r.length<w){if(fl0.includes('-'))r=r.padEnd(w);else if(fl0.includes('0')&&!'cs'.includes(c)&&!(P!==undefined&&'diuxX'.includes(c))){const n=/^[+ -]/.test(r)?r[0]:'';r=n+r.slice(n.length).padStart(w-n.length,'0');}else r=r.padStart(w);}return r;});}
 const spr=(a,s)=>{scp(a,s);return s.length;};
