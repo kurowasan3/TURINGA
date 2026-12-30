@@ -1,5 +1,5 @@
 // トレースの再生画面：コードの今の行・構造（配列・表・木・グラフ）・メモリ（スタックとヒープ）・呼び出し木・出力・不変条件
-import { text, indexVars, arrays, linked, layoutLinked, parseDirs, graphOf, findVar, callTree, changes, isArr, heapIndex } from './tracemodel.js';
+import { text, indexVars, arrays, linked, layoutLinked, parseDirs, graphOf, findVar, flowIndex, callTree, changes, isArr, heapIndex } from './tracemodel.js';
 export const FILE_VERSION = '0.1.0';
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hex = (a) => '0x' + (a >= 0x3000000 ? a.toString(16) : a.toString(16).padStart(6, '0'));
@@ -15,7 +15,7 @@ export function highlight(src, lang) {
 // res：engine の結果（steps つき）。opt：{ src, lang, play, start }
 export function mountTrace(host, res, { src, lang, tab = 'struct', height = null, speed = 450 } = {}) {
   const S = res.steps; if (!S.length) { host.innerHTML = '<p class="muted">トレースがありません。</p>'; return { stop() {} }; }
-  const iv = indexVars(src), dirs = parseDirs(res.dirs), hide = new Set(dirs.filter(d => d.kind === 'hide').flatMap(d => d.args)); const CT = callTree(S), lines = highlight(src, lang).split('\n'); const invLines = new Map();
+  const iv = indexVars(src), dirs = parseDirs(res.dirs), hide = new Set(dirs.filter(d => d.kind === 'hide').flatMap(d => d.args)); const CT = callTree(S), flow = flowIndex(S), lines = highlight(src, lang).split('\n'); const invLines = new Map();
   for (const v of res.inv || []) for (const a of v.at) { if (!invLines.has(a)) invLines.set(a, []); invLines.get(a).push(v); }
   let i = 0, timer = null, cur = tab, sp = speed; const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches; let gpos = new Map();
   host.innerHTML = `<div class="tv">
@@ -44,13 +44,13 @@ export function mountTrace(host, res, { src, lang, tab = 'struct', height = null
     if (li) { li.classList.add('now'); const r = li.offsetTop - code.clientHeight / 2; if (Math.abs(code.scrollTop - r) > code.clientHeight / 3) code.scrollTo({ top: r, behavior: timer || reduce ? 'auto' : 'smooth' }); }
     const ch = changes(p, s), iv0 = invLines.get(i); const end = i === S.length - 1 && !res.truncated;
     $('.tv-say').innerHTML = `${iv0 ? `<b class="tv-ng">不変条件が破れた：${esc(iv0.map(v => v.src).join(' ／ '))}</b> ` : ''}${end && res.error ? `<b class="tv-ng">${esc(res.error.msg)}</b>` : ch.length ? ch.map(esc).join('，') : s.ev ? '' : i === 0 ? `${s.l}行目から始まる` : `${s.l}行目を実行する前（変数は変わっていない）`}`;
-    if (cur === 'struct') pane.innerHTML = structHTML(s, p); else if (cur === 'mem') { pane.innerHTML = memHTML(s, p); requestAnimationFrame(() => arrows(pane)); bindMem(pane); } else if (cur === 'calls') { pane.innerHTML = callsHTML(); pane.querySelectorAll('[data-s]').forEach(g => g.addEventListener('click', () => { stop(); go(+g.dataset.s); })); pane.querySelector('.now')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); } else pane.innerHTML = outHTML(s);
+    if (cur === 'struct') { pane.innerHTML = structHTML(s, p); requestAnimationFrame(() => flowArrows(pane)); } else if (cur === 'mem') { pane.innerHTML = memHTML(s, p); requestAnimationFrame(() => arrows(pane)); bindMem(pane); } else if (cur === 'calls') { pane.innerHTML = callsHTML(); pane.querySelectorAll('[data-s]').forEach(g => g.addEventListener('click', () => { stop(); go(+g.dataset.s); })); pane.querySelector('.now')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); } else pane.innerHTML = outHTML(s);
   }
   // ------------------------------------------------ 構造
   function structHTML(s, p) {
     const wr = new Set(s.wr), rd = new Set(s.rd), A = arrays(s, iv, { hide }), B = p ? arrays(p, iv, { hide }) : []; let h = '';
     const f = s.fr.at(-1), chips = (f?.v || []).filter(([n, v]) => !isArr(v) && v.k !== 'st' && v.k !== 'map' && v.k !== 'set' && !(v.p > 0 && !v.rf)); const pf = p && p.fr.length === s.fr.length ? p.fr.at(-1) : null;
-    const rf = heapIndex(s); const vt = (v) => (v.rf ? text(rf.get(v.p) || v) : text(v)); if (chips.length || s.g.some(g => num(g[1]) !== null)) h += `<div class="tv-vars"><span class="tv-fn">${esc(f?.fn ?? '')}</span>${[...s.g.filter(g => num(g[1]) !== null).map(x => [...x, 1]), ...chips].map(([n, v, , g]) => { const o = (g === 1 ? p?.g : pf?.v)?.find(x => x[0] === n); const c = o && text(o[1]) !== text(v) || !o && pf; return `<span class="tv-var${c ? ' ch' : ''}${v.u ? ' un' : ''}"><em>${esc(n)}</em>${esc(vt(v))}</span>`; }).join('')}</div>`;
+    const rf = heapIndex(s); const vt = (v) => (v.rf ? text(rf.get(v.p) || v) : text(v)); if (chips.length || s.g.some(g => num(g[1]) !== null)) h += `<div class="tv-vars"><span class="tv-fn">${esc(f?.fn ?? '')}</span>${[...s.g.filter(g => num(g[1]) !== null).map(x => [...x, 1]), ...chips].map(([n, v, , g]) => { const o = (g === 1 ? p?.g : pf?.v)?.find(x => x[0] === n); const c = o && text(o[1]) !== text(v) || !o && pf; return `<span class="tv-var${c ? ' ch' : ''}${v.u ? ' un' : ''}${g === 'cap' ? ' cp' : ''}"><em>${esc(n)}</em>${esc(vt(v))}${g === 'cap' ? '<small>写し</small>' : ''}</span>`; }).join('')}</div>${chips.some(x => x[3] === 'cap') ? '<p class="tv-lg">写し：ラムダを作ったときの値。元の変数を後で変えても，変わりません。</p>' : ''}`;
     const trees = new Map(dirs.filter(d => d.kind === 'tree').map(d => [d.args[0], d]));
     for (const d of dirs.filter(x => x.kind === 'graph')) { const g = graphOf(s, d); if (g) { hide.add(d.args[0]); h += graphSVG(g, d.args[0]); } }
     for (const a of A) {
@@ -58,8 +58,9 @@ export function mountTrace(host, res, { src, lang, tab = 'struct', height = null
       h += `<section class="tv-s"><h4>${esc(nm.join(' = '))}<small>${esc(a.v.cls || '')}${a.v.cap > 0 ? `　大きさ ${a.v.n}・容量 ${a.v.cap}` : `　${a.v.n}${a.kind === 'mat' ? '行' : '個'}`}</small></h4>`;
       const td = nm.map(n => trees.get(n)).find(Boolean);
       if (td) h += heapTree(a, o, td, s, wr);
-      h += a.kind === 'mat' ? matHTML(a, o, wr, rd) : arrHTML(a, o, wr, rd); h += '</section>';
+      h += a.kind === 'mat' ? matHTML(a, o, wr, rd, flow(i, a), nm[0]) : arrHTML(a, o, wr, rd); h += '</section>';
     }
+    if (A.omit) h += `<p class="muted small tv-om">呼び出しが ${s.fr.length} 段あります。間の ${A.omit.frames} 段だけにある配列（${esc(A.omit.names.slice(0, 6).join('・'))}${A.omit.names.length > 6 ? ' など' : ''}）は，この図では省いています。${s.fr.length > 14 ? '「メモリ」では，古い 3 段と新しい 8 段を見られます。' : '「メモリ」で見られます。'}</p>`;
     for (const [n, v] of (f?.v || []).concat(s.g)) { const x = v.p > 0 ? rf.get(v.p) : v; if (x && (x.k === 'map' || x.k === 'set')) { const q = p && [...(p.fr.at(-1)?.v || []), ...p.g].find(y => y[0] === n)?.[1]; const px = q && (q.p > 0 ? heapIndex(p).get(q.p) : q), had = new Set((px?.el || []).map(e => text(e))); h += `<section class="tv-s"><h4>${esc(n)}<small>${esc(x.k === 'map' ? '連想配列' : '集合')}　${x.n}個</small></h4><div class="tv-map">${x.el.map(e => `<span class="${had.size || px ? (had.has(text(e)) ? '' : 'ch') : ''}">${x.k === 'map' ? `<em>${esc(text(e.f[0][1]))}</em>${esc(text(mapv(e.f[1][1], rf)))}` : esc(text(e))}</span>`).join('') || '<span class="un">空</span>'}</div></section>`; } else if (x && x.k === 'st' && !s.hp.some(z => z.a === v.p && z.v.f?.some(y => y[1].p !== undefined && y[1].to === z.ty)) && !/^(this|self)$/.test(n)) h += `<div class="tv-vars"><span class="tv-var"><em>${esc(n)}</em>${esc(text(x))}</span></div>`; }
     const G = linked(s); if (G) h += linkedSVG(G, s, p);
     return h || '<p class="muted small">この行ではまだ見せる変数がありません。▶ で進めてください。</p>';
@@ -72,9 +73,16 @@ export function mountTrace(host, res, { src, lang, tab = 'struct', height = null
     const at = (k) => ks.filter(x => x[1] === k).map(x => x[0]);
     return `<div class="tv-scroll"><table class="tv-arr${el.length > 24 ? ' tight' : ''}">${bars ? `<tr class="b">${R.map(k => `<td>${ns[k] === undefined ? '' : `<i style="height:${Math.round(4 + 52 * ns[k] / mx)}px" class="${at(k).length ? 'm' : ''}"></i>`}</td>`).join('')}</tr>` : ''}<tr class="v">${R.map(k => (el[k] ? cell(el[k], o?.v.el[k], wr, rd, at(k).length ? ' mk' : '') : '<td class="no"></td>')).join('')}</tr><tr class="i">${R.map(k => `<th>${k}</th>`).join('')}</tr><tr class="m">${R.map(k => `<td>${at(k).map(x => `<b>${esc(x)}</b>`).join('')}</td>`).join('')}</tr></table></div>${a.v.n > el.length ? `<p class="muted small">…ほか ${a.v.n - el.length} 個</p>` : ''}`;
   }
-  function matHTML(a, o, wr, rd) {
-    const C = Math.min(40, Math.max(...a.rows.map(r => r.n))), rm = [...a.marks], cm = [...a.cmarks]; const r0 = new Set(rm.map(x => x[1])), c0 = new Set(cm.map(x => x[1]));
-    return `<div class="tv-scroll"><table class="tv-mat"><tr><th></th>${Array.from({ length: C }, (_, j) => `<th class="${c0.has(j) ? 'mk' : ''}">${cm.filter(x => x[1] === j).map(x => `<b>${esc(x[0])}</b>`).join('')}${j}</th>`).join('')}</tr>${a.rows.slice(0, 40).map((r, k) => `<tr><th class="${r0.has(k) ? 'mk' : ''}">${rm.filter(x => x[1] === k).map(x => `<b>${esc(x[0])}</b>`).join('')}${k}</th>${r.el.slice(0, C).map((v, j) => cell(v, o?.rows?.[k]?.el[j], wr, rd, r0.has(k) && c0.has(j) ? ' mk' : '')).join('')}</tr>`).join('')}</table></div>`;
+  function matHTML(a, o, wr, rd, fl, name) {
+    const C0 = Math.max(...a.rows.map(r => r.n)), C = Math.min(40, C0), src = new Set((fl?.from || []).map(x => x.join())), vis = fl && [fl.to, ...fl.from].filter(([r, c]) => r < 40 && c < C), rm = [...a.marks], cm = [...a.cmarks]; const r0 = new Set(rm.map(x => x[1])), c0 = new Set(cm.map(x => x[1]));
+    return `<div class="tv-scroll"><div class="tv-fw"${vis && vis[0] === fl.to ? ` data-to="${fl.to}" data-from="${vis.slice(1).join(' ')}"` : ''}><table class="tv-mat"><tr><th></th>${Array.from({ length: C }, (_, j) => `<th class="${c0.has(j) ? 'mk' : ''}">${cm.filter(x => x[1] === j).map(x => `<b>${esc(x[0])}</b>`).join('')}${j}</th>`).join('')}</tr>${a.rows.slice(0, 40).map((r, k) => `<tr><th class="${r0.has(k) ? 'mk' : ''}">${rm.filter(x => x[1] === k).map(x => `<b>${esc(x[0])}</b>`).join('')}${k}</th>${r.el.slice(0, C).map((v, j) => cell(v, o?.rows?.[k]?.el[j], wr, rd, `${r0.has(k) && c0.has(j) ? ' mk' : ''}${src.has(`${k},${j}`) ? ' frm' : ''}`)).join('')}</tr>`).join('')}</table><svg class="tv-fa" aria-hidden="true"></svg></div></div>${a.rows.length > 40 || C0 > 40 || a.v.n > a.rows.length ? `<p class="muted small">${a.v.n}行 × ${C0}列のうち，はじめの ${Math.min(40, a.rows.length)}行 × ${C}列だけを表示しています。</p>` : ''}${fl ? `<p class="tv-lg">→：${esc(name)}[${fl.to.join('][')}] の値を計算するときに読んだマス（${fl.from.slice(0, 8).map(x => `[${x.join('][')}]`).join('，')}${fl.from.length > 8 ? ` ほか ${fl.from.length - 8} 個` : ''}）</p>` : ''}`;
+  }
+  function flowArrows(root) {
+    for (const w of root.querySelectorAll('.tv-fw[data-to]')) {
+      const g = w.querySelector('.tv-fa'), t = w.querySelector('table'), at = (z) => { const [r, c] = z.split(',').map(Number), d = t.rows[r + 1]?.cells[c + 1]; return d && [d.offsetLeft + d.offsetWidth / 2, d.offsetTop + d.offsetHeight / 2]; }, B = at(w.dataset.to); if (!B) continue;
+      g.setAttribute('width', t.offsetWidth); g.setAttribute('height', t.offsetHeight); let b = '<defs><marker id="af" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L8 4L0 8z"/></marker></defs>';
+      for (const z of w.dataset.from.split(' ').filter(Boolean)) { const A = at(z); if (!A) continue; const dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1, q = Math.min(10, d * 0.32) / d; b += `<path d="M${A[0] + dx * q} ${A[1] + dy * q}L${B[0] - dx * q} ${B[1] - dy * q}" marker-end="url(#af)"/>`; } g.innerHTML = b;
+    }
   }
   const svg = (w, h, b, label) => `<div class="tv-scroll"><svg class="tv-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${esc(label)}">${b}</svg></div>`;
   function heapTree(a, o, d, s, wr) {
@@ -105,12 +113,12 @@ export function mountTrace(host, res, { src, lang, tab = 'struct', height = null
     return esc(text(v));
   }
   function memHTML(s, p) {
-    const row = ([n, v, t], o) => `<tr class="${o && JSON.stringify(o[1]) !== JSON.stringify(v) ? 'ch' : ''}"${v.a && v.k === undefined ? ` data-a="${v.a}"` : ''}><td class="ad">${isC && (v.a0 || v.a) ? hex(v.a0 || v.a) : ''}</td><th>${esc(n)}</th><td class="ty">${esc(t || '')}</td><td class="vl">${valHTML(v)}</td></tr>`;
+    const row = ([n, v, t, cp], o) => `<tr class="${o && JSON.stringify(o[1]) !== JSON.stringify(v) ? 'ch' : ''}"${v.a && v.k === undefined ? ` data-a="${v.a}"` : ''}><td class="ad">${isC && (v.a0 || v.a) ? hex(v.a0 || v.a) : ''}</td><th>${esc(n)}${cp === 'cap' ? '<small>（写し）</small>' : ''}</th><td class="ty">${esc(t || '')}</td><td class="vl">${valHTML(v)}</td></tr>`;
     const fr = (f, k) => `<div class="m-fr${k === s.fr.length - 1 ? ' top' : ''}"><div class="m-h">${esc(f.fn)}<small>${f.l ? `${f.l}行目` : ''}</small></div><table>${f.v.map(x => row(x, p?.fr[k]?.fn === f.fn ? p.fr[k].v.find(y => y[0] === x[0]) : null)).join('') || '<tr><td class="muted small">（変数なし）</td></tr>'}</table></div>`;
     const F = s.fr.length > 14 ? [...s.fr.slice(0, 3).map((f, k) => fr(f, k)), `<p class="muted small" style="text-align:center">… ${s.fr.length - 11} 段 …</p>`, ...s.fr.slice(-8).map((f, k) => fr(f, s.fr.length - 8 + k))] : s.fr.map(fr);
     const ph = new Map((p?.hp || []).map(h => [h.a, JSON.stringify([h.v, h.dead])])); const live = s.hp.filter(h => !h.dead), dead = s.hp.length - live.length; const reach = new Set(); const walk = (v) => { if (!v) return; if (v.p > 0) { const b = s.hp.find(h => v.p >= h.a && v.p < h.a + (h.n || 1)); if (b && !reach.has(b.a)) { reach.add(b.a); walk(b.v); } } (v.el || []).forEach(walk); (v.f || []).forEach(x => walk(x[1])); }; s.fr.forEach(f => f.v.forEach(x => walk(x[1]))); s.g.forEach(x => walk(x[1]));
     return `<div class="m-wrap"><svg class="m-ar" aria-hidden="true"></svg><div class="m-col"><h4>スタック<small>${s.fr.length}段${isC ? '（上の段ほど新しい呼び出し）' : ''}</small></h4>${F.reverse().join('')}${s.g.length ? `<div class="m-fr"><div class="m-h">グローバル</div><table>${s.g.map(x => row(x, p?.g.find(y => y[0] === x[0]))).join('')}</table></div>` : ''}</div>
-      <div class="m-col"><h4>ヒープ<small>${live.length}個${isC ? `・${live.reduce((t, h) => t + h.n, 0)}バイト` : ''}${dead ? `・解放済み ${dead}個` : ''}</small></h4>${s.hp.slice(-60).map(h => `<div class="m-bk${h.dead ? ' dead' : ''}${ph.size && ph.get(h.a) !== JSON.stringify([h.v, h.dead]) ? ' ch' : ''}" data-a="${h.a}" data-e="${h.a + (h.n || 1)}"><div class="m-h">${isC ? hex(h.a) : ''} <small>${esc(h.dead ? '解放済み' : h.ty)}${isC ? `・${h.n}バイト・${esc(h.kind)}（${h.l}行目）` : ''}${!h.dead && isC && !reach.has(h.a) ? ' <b class="tv-ng">どこからも指されていない（リーク）</b>' : ''}</small></div>${h.dead ? '' : h.v ? valHTML(h.v) : '<span class="un">?</span>'}</div>`).join('') || '<p class="muted small">ヒープには何もありません。</p>'}</div></div>`;
+      <div class="m-col"><h4>ヒープ<small>${live.length}個${isC ? `・${live.reduce((t, h) => t + h.n, 0)}バイト` : ''}${dead ? `・解放済み ${dead}個` : ''}</small></h4>${s.hp.length > 60 ? `<p class="muted small">先に確保した ${s.hp.length - 60}個は省いています。</p>` : ''}${s.hp.slice(-60).map(h => `<div class="m-bk${h.dead ? ' dead' : ''}${ph.size && ph.get(h.a) !== JSON.stringify([h.v, h.dead]) ? ' ch' : ''}" data-a="${h.a}" data-e="${h.a + (h.n || 1)}"><div class="m-h">${isC ? hex(h.a) : ''} <small>${esc(h.dead ? '解放済み' : h.ty)}${isC ? `・${h.n}バイト・${esc(h.kind)}（${h.l}行目）` : ''}${!h.dead && isC && !reach.has(h.a) ? ' <b class="tv-ng">どこからも指されていない（リーク）</b>' : ''}</small></div>${h.dead ? '' : h.v ? valHTML(h.v) : '<span class="un">?</span>'}</div>`).join('') || '<p class="muted small">ヒープには何もありません。</p>'}</div></div>`;
   }
   const targetOf = (root, a) => { const ex = root.querySelector(`.m-bk[data-a="${a}"]`) || [...root.querySelectorAll(`[data-a="${a}"]`)].pop(); return ex || [...root.querySelectorAll('.m-bk')].find(b => a >= +b.dataset.a && a < +b.dataset.e) || null; };
   function arrows(root) {
@@ -125,7 +133,7 @@ export function mountTrace(host, res, { src, lang, tab = 'struct', height = null
     const s = S[i]; return `<p class="small muted">呼び出し ${CT.n.toLocaleString('ja-JP')} 回${CT.cut ? '（はじめの 600 回を表示）' : ''}・いまの深さ ${s.fr.length - 1}。濃い枠が実行中、→ は返した値。押すとその呼び出しへ移ります。</p>${svg(Math.max(x, 100), dmax * 52 + 56, b, '呼び出し木')}`;
   }
   function outHTML(s) { const all = new TextEncoder().encode(res.out); const o = isC ? new TextDecoder().decode(all.slice(0, s.on)) : res.out.slice(0, s.on); return `<pre class="tv-out">${esc(o) || '<span class="muted">（まだ何も出力していません）</span>'}</pre>${(res.inv || []).length ? `<h4>不変条件</h4>${invHTML(res.inv)}` : ''}<p class="muted small">ここまでの基本演算 ${s.N.toLocaleString('ja-JP')}${isC ? ' 回' : ' 行'}</p>`; }
-  draw(); const ro = new ResizeObserver(() => cur === 'mem' && arrows(pane)); ro.observe(host);
+  draw(); const ro = new ResizeObserver(() => (cur === 'mem' ? arrows(pane) : cur === 'struct' && flowArrows(pane))); ro.observe(host);
   return { stop: () => { stop(); ro.disconnect(); }, go, step: () => i, count: S.length };
 }
 export function invHTML(inv) { return `<ul class="tv-inv">${inv.map(v => `<li class="${v.ng ? 'ng' : v.n ? 'ok' : ''}"><code>${esc(v.src)}</code><span>${v.n ? (v.ng ? `${v.n}回のうち ${v.ng}回で破れた` : `${v.n}回すべて成り立った`) : '一度も確かめられていない'}${v.err ? `（${esc(v.err)}）` : ''}</span></li>`).join('')}</ul>`; }
