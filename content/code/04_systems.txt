@@ -623,3 +623,261 @@ for i in range(1, 8):
 if syn:
     r[syn] ^= 1
 print(syn, ''.join(str(r[i]) for i in (3, 5, 6, 7)))
+@@ C-044 | DB-02 | 2 | 衝突直列化可能性の判定 | 先行グラフを作り，1つずつ行う順番に直せるか調べる | O(n² + k²) | sched | 8 | 16,32,64,128,256,512 | DB-02-001:先行グラフを手で作り，閉路の有無で判定する:手で作った先行グラフを，大きなスケジュールでも作る;DB-02-002:2相ロックを守れば閉路ができないことを示す:閉路があるスケジュールを実際に見つける
+## q
+$k$ 個のトランザクション $T_1,\dots,T_k$ の，$n$ 個の読み書きが実行された順に与えられる。違うトランザクションの操作で，同じデータに対し少なくとも一方が書きであるものを「衝突する」という。衝突する2つの操作の，先の方が $T_i$，後の方が $T_j$ のとき，先行グラフに辺 $T_i\to T_j$ を引く（同じ向きの辺は何度現れても1本）。
+先行グラフの辺の本数と，このスケジュールと衝突の順がすべて同じになるように，トランザクションを1つずつ行う順番を求めよ。順番がいくつもあるときは，辞書順で最小のものとする。
+## in
+1行目に $k\ n$。続く $n$ 行に，操作を実行された順に $i\ c\ x$（$T_i$ が，データ $x$ を，$c$ が `r` なら読み，`w` なら書く）。$1\le k\le50$，$0\le n\le1000$，$1\le x\le1000$。
+## out
+1行目に辺の本数。2行目にトランザクションの番号を空白区切りで（操作のないものも入れる）。そのような順番がなければ `-1`。
+## sample
+2 8
+1 r 1
+1 w 1
+2 r 1
+2 w 1
+1 r 2
+1 w 2
+2 r 2
+2 w 2
+## sample
+2 3
+1 r 1
+2 w 1
+1 w 1
+## edge
+3 0
+---
+2 4
+1 r 1
+2 r 1
+2 r 2
+1 r 2
+---
+3 4
+3 w 1
+1 r 1
+3 w 2
+2 w 2
+---
+3 6
+1 r 1
+2 w 1
+2 r 2
+3 w 2
+3 r 3
+1 w 3
+---
+2 2
+2 w 5
+1 w 5
+---
+4 4
+4 w 1
+2 r 1
+3 w 2
+1 r 2
+## hints
+操作を2つずつ選び，衝突するかを3つの条件（番号が違う・データが同じ・少なくとも一方が書き）で調べます。
+同じ辺を2回数えないように，$k\times k$ の表に印を付けます。
+辺 $T_i\to T_j$ は「1つずつ行うなら $T_i$ が先」という制約です。あとはトポロジカルソートと同じです。
+## exp
+衝突しない隣どうしの操作は，入れ替えても読む値と最後の値が変わりません。衝突する2つの順は変えられないので，1つずつ行う順番に直せるのは，先行グラフの辺をすべて守る順番があるとき，つまり閉路がないときだけです。
+順番は，入ってくる辺が残っていないトランザクションのうち，番号が最小のものから決めていけば辞書順で最小になります。途中で1つも選べなくなったら，残りの中に閉路があります。
+2つの操作の組をすべて調べるので $O(n^2)$，順番を決めるのに $O(k^2)$ です。データごとに分けて調べれば，調べる組を減らせます。
+閉路があっても，結果がたまたま1つずつ行ったときと同じになることはあります。この問題が調べているのは「衝突の順」だけで，それより広い直列化可能性（ビュー直列化可能性）の判定は NP 完全です。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int k, n;
+    cin >> k >> n;
+    vector<int> t(n), x(n);
+    vector<char> c(n);
+    for (int i = 0; i < n; i++) cin >> t[i] >> c[i] >> x[i];
+    vector<vector<int>> e(k + 1, vector<int>(k + 1, 0));
+    vector<int> in(k + 1, 0), done(k + 1, 0), order;
+    //@view graph e directed matrix=1 n=k base=1 seen=done dist=in
+    int m = 0;
+    for (int j = 0; j < n; j++)
+        for (int i = 0; i < j; i++)
+            if (t[i] != t[j] && x[i] == x[j] && (c[i] == 'w' || c[j] == 'w') && !e[t[i]][t[j]]) {
+                e[t[i]][t[j]] = 1;
+                in[t[j]]++;
+                m++;
+            }
+    cout << m << "\n";
+    while ((int)order.size() < k) {
+        int u = 1;
+        while (u <= k && (done[u] || in[u] > 0)) u++;
+        if (u > k) {
+            cout << -1 << "\n";
+            return 0;
+        }
+        done[u] = 1;
+        order.push_back(u);
+        for (int v = 1; v <= k; v++)
+            if (e[u][v]) in[v]--;
+    }
+    for (int i = 0; i < k; i++) cout << order[i] << (i + 1 < k ? " " : "\n");
+    return 0;
+}
+## py
+k, n = map(int, input().split())
+ops = []
+for _ in range(n):
+    t, c, x = input().split()
+    ops.append((int(t), c, int(x)))
+e = [[0] * (k + 1) for _ in range(k + 1)]
+for j in range(n):
+    tj, cj, xj = ops[j]
+    for i in range(j):
+        ti, ci, xi = ops[i]
+        if xi == xj and ti != tj and (ci == 'w' or cj == 'w'):
+            e[ti][tj] = 1
+deg = [sum(e[i][j] for i in range(k + 1)) for j in range(k + 1)]
+print(sum(deg))
+left = list(range(1, k + 1))
+order = []
+while left:
+    u = next((v for v in left if deg[v] == 0), 0)
+    if u == 0:
+        break
+    left.remove(u)
+    order.append(u)
+    for v in left:
+        deg[v] -= e[u][v]
+print(*order) if not left else print(-1)
+@@ C-045 | DB-01 | 2 | 候補キーをすべて求める | 関数従属性から属性の閉包を計算し，極小なものを選ぶ | O(2ⁿ·nm) | fd | 5 | 4,5,6,7,8,9,10 | DB-01-002:閉包と候補キーを手で求める:手で求めた候補キーを，プログラムで確かめる
+## q
+$n$ 個の属性（`A` から順の英大文字）と $m$ 個の関数従属性 $X\to Y$ がある。属性の集合 $K$ から，従属性をくり返し使って決まる属性の全体を $K$ の閉包という。閉包が全部の属性になり，どの1つを除いてもそうならない $K$ を候補キーという。候補キーをすべて求めよ。
+## in
+1行目に $n\ m$。続く $m$ 行に $X\ Y$（属性を並べた文字列。`AB C` は $AB\to C$）。$1\le n\le10$，$0\le m\le20$，$X,Y$ は1文字以上で，どちらも同じ文字は2回現れない。
+## out
+1行目に候補キーの個数。続けて，候補キーを1行に1つずつ，辞書順に。候補キーの中の文字はアルファベット順に並べる。
+## sample
+5 3
+A B
+BC D
+D E
+## edge
+3 0
+---
+1 0
+---
+3 3
+A B
+B C
+C A
+---
+4 2
+AB CD
+CD AB
+---
+4 3
+A B
+B A
+AC D
+---
+3 2
+C B
+B A
+---
+4 4
+A B
+C D
+B C
+D A
+## hints
+属性の集合を，$n$ ビットの整数で表すと，「含む」が `(s & x) == x` で調べられます。
+閉包は，左辺が全部そろっている従属性の右辺を足すことを，増えなくなるまでくり返します。
+閉包が全部になる集合のうち，もっと小さい候補キーを含まないものだけを残します。
+## exp
+$K$ の閉包は，左辺が今の集合に入っている従属性の右辺を足していけば求まります。1周で少なくとも1つ増えるか，そこで終わるので，高々 $n+1$ 周，1つの閉包は $O(nm)$ です。
+集合を整数の小さい順に調べると，$K$ の真部分集合は必ず $K$ より小さい整数なので，先に調べ終わっています。すでに見つけた候補キーを含んでいたら極小ではなく，含んでいなければ，閉包が全部になる $K$ は候補キーです。
+どの従属性の右辺にも現れない属性は，必ずすべての候補キーに入ります。手で求めるときは，そこから始めると速くなります。
+候補キーの個数そのものが $n$ について指数的に増えることがあるので，全部を求める手間も，最悪の場合は指数的になります。
+## cpp
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int bits(const string &s) {
+    int b = 0;
+    for (char c : s) b |= 1 << (c - 'A');
+    return b;
+}
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<int> X(m), Y(m);
+    for (int i = 0; i < m; i++) {
+        string a, b;
+        cin >> a >> b;
+        X[i] = bits(a);
+        Y[i] = bits(b);
+    }
+    int all = (1 << n) - 1;
+    vector<int> keys;
+    for (int s = 1; s <= all; s++) {
+        bool small = true;
+        for (int k : keys)
+            if ((s & k) == k) small = false;
+        if (!small) continue;
+        int c = s, before = 0;
+        while (c != before) {
+            before = c;
+            for (int i = 0; i < m; i++)
+                if ((c & X[i]) == X[i]) c |= Y[i];
+        }
+        if (c == all) keys.push_back(s);
+    }
+    vector<string> out;
+    for (int k : keys) {
+        string t;
+        for (int i = 0; i < n; i++)
+            if (k >> i & 1) t += (char)('A' + i);
+        out.push_back(t);
+    }
+    sort(out.begin(), out.end());
+    cout << out.size() << "\n";
+    for (const string &t : out) cout << t << "\n";
+    return 0;
+}
+## py
+from itertools import combinations
+n, m = map(int, input().split())
+fds = []
+for _ in range(m):
+    a, b = input().split()
+    fds.append((set(a), set(b)))
+names = [chr(65 + i) for i in range(n)]
+
+def closure(s):
+    c = set(s)
+    grown = True
+    while grown:
+        grown = False
+        for x, y in fds:
+            if x <= c and not y <= c:
+                c |= y
+                grown = True
+    return c
+
+keys = []
+for size in range(1, n + 1):
+    for s in combinations(names, size):
+        if any(k <= set(s) for k in keys):
+            continue
+        if len(closure(s)) == n:
+            keys.append(set(s))
+out = sorted(''.join(sorted(k)) for k in keys)
+print(len(out))
+for t in out:
+    print(t)

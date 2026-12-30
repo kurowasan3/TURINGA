@@ -18,6 +18,7 @@
 ## 直した問題
 
 - リポジトリの場所に空白があると，2つのテストが動かなかった
+- `server_guard.test.mjs` が，約3回に1回失敗していた。テストが，解答の時刻と置き換えの時刻を同じミリ秒に作ることがあったため。アプリは境目の記録を残す側に倒すので，記録が消える不具合ではない
 - 前もって入れるもの：`playwright`・`@electric-sql/pglite`（npm），`openpyxl`・`jsonschema`・`sympy`・`antlr4-python3-runtime==4.11`（pip）
 
 ## 足りないところ
