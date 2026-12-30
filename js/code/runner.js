@@ -30,9 +30,10 @@ export function run(job, { limit = 12000, onStatus = () => {}, onEach = () => {}
 
 // ---------------------------------------------------------------- 出力の比較
 const norm = (s) => s.replace(/\r/g, '').split('\n').map(l => l.replace(/\s+$/, ''));
+// tol：数なら，1 と正しい値の大きい方に対する誤差。{ r: 数 } なら，正しい値に対する相対誤差だけ（小さい値の桁落ちを見のがさない）
 export function compareOut(got, want, tol = 0) {
   const a = norm(got), b = norm(want); while (a.length && !a.at(-1)) a.pop(); while (b.length && !b.at(-1)) b.pop();
-  const eqTok = (x, y) => x === y || (tol && x !== undefined && y !== undefined && x !== '' && y !== '' && Number.isFinite(+x) && Number.isFinite(+y) && Math.abs(+x - +y) <= tol * Math.max(1, Math.abs(+y)));
+  const eqTok = (x, y) => x === y || (tol && x !== undefined && y !== undefined && x !== '' && y !== '' && Number.isFinite(+x) && Number.isFinite(+y) && Math.abs(+x - +y) <= (tol.r !== undefined ? tol.r * Math.abs(+y) : tol * Math.max(1, Math.abs(+y))));
   const n = Math.max(a.length, b.length), rows = []; let first = -1;
   for (let i = 0; i < n; i++) {
     const x = (a[i] ?? '').split(/\s+/).filter(Boolean), y = (b[i] ?? '').split(/\s+/).filter(Boolean);

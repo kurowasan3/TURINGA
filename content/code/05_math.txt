@@ -1,0 +1,999 @@
+@@ C-048 | ML-01 | 1 | 桁落ちを避けて2次方程式を解く | 近い数どうしの引き算を避けて，小さい解まで正確に求める | O(n) | quad | 6 | 16,64,256,1024,4096 | ML-01-001:5桁の計算機で桁落ちを確かめ，避け方を考える:倍精度でも同じ桁落ちが起きることを，大きな係数で確かめる
+## q
+方程式 $x^2-bx+c=0$ が $n$ 個ある。それぞれの異なる2つの実数解を求めよ。
+正しい値との**相対誤差**が，どちらの解も $10^{-9}$ 以下なら正解とする。
+## in
+1行目に $n$。続く $n$ 行に整数 $b\ c$。$1\le n\le5000$，$|b|\le10^9$，$1\le|c|\le3\times10^{17}$，$b^2-4c>0$。
+## out
+各方程式について，小さい方の解と大きい方の解を空白区切りで1行に。有効数字12桁以上で出力する。
+## sample
+2
+5 6
+1000 1
+## sample
+1
+100000000 1
+## edge
+1
+0 -4
+---
+3
+-100000000 1
+1000000000 1000000000
+-1000000000 -1
+---
+2
+63245 999982500
+3 2
+---
+2
+1 -1000000000
+-1 -1
+---
+2
+999999999 249999999499999975
+-999999999 249999999499999975
+## tol
+rel 1e-9
+## hints
+$b=10^8,\ c=1$ のとき，$b$ と $\sqrt{b^2-4c}$ はほとんど同じ数です。引き算をすると，上の桁が消えて，丸めの誤差だけが残ります。
+足し算になる方の解は正確に求まります。$b\ge0$ なら $\dfrac{b+\sqrt{b^2-4c}}2$，$b<0$ なら $\dfrac{b-\sqrt{b^2-4c}}2$ です。
+もう一方は，解の積が $c$ であることから割り算で求めます。$b^2-4c$ は64ビット整数で計算すると誤差がありません。
+## exp
+解の公式をそのまま使うと，$|b|$ が $\sqrt{b^2-4c}$ に近いときに桁落ちが起きます。倍精度の有効桁は約16桁で，$b=10^8,\ c=1$ の小さい方の解 $10^{-8}$ を引き算で求めると，正しい桁はほとんど残りません。
+絶対値の大きい方の解 $x_1$ は，同じ符号どうしの足し算なので正確です。$x_1x_2=c$ から $x_2=c/x_1$ とすれば，割り算では桁落ちが起きません。
+答えの検査に絶対誤差を使うと，$10^{-8}$ を 0 と答えても「誤差は $10^{-8}$」で合格してしまいます。小さい値の正しさは相対誤差で調べます。
+$b^2$ と $4c$ がとても近いときは，$b^2-4c$ の引き算でも桁落ちが起きます。$b^2$ は $10^{18}$ くらいになり，倍精度（約16桁）では下の桁が丸められるからです。64ビット整数なら正確に計算できます。
+## cpp
+#include <cstdio>
+#include <cmath>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n;
+    scanf("%d", &n);
+    for (int i = 0; i < n; i++) {
+        long long b, c;
+        scanf("%lld %lld", &b, &c);
+        double s = sqrt((double)(b * b - 4 * c));
+        double p = b >= 0 ? (b + s) / 2 : (b - s) / 2;
+        double q = c / p;
+        printf("%.15g %.15g\n", min(p, q), max(p, q));
+    }
+    return 0;
+}
+## py
+import math
+n = int(input())
+for _ in range(n):
+    b, c = map(int, input().split())
+    s = math.sqrt(b * b - 4 * c)
+    p = (b + s) / 2 if b >= 0 else (b - s) / 2
+    q = c / p
+    print('%.15g %.15g' % (min(p, q), max(p, q)))
+@@ C-049 | ML-01 | 1 | ニュートン法と二分法で平方根 | 同じ回数だけくり返して，近づく速さを比べる | O(k) | newton | 6 | 16,32,64,128,256,512,1024 | ML-01-002:誤差が1回ごとに2乗になることを証明する:手で求めた2回分の続きを計算し，二分法と比べる
+## q
+$a$ の平方根を，2つの方法で $k$ 回ずつくり返して求める。
+**ニュートン法**：与えられた $x_0$ から始め，$x_{i+1}=\dfrac12\left(x_i+\dfrac a{x_i}\right)$ とする。
+**二分法**：$l=0,\ r=a$ から始め，$m=\dfrac{l+r}2$ として，$m^2\le a$ なら $l$ を，そうでなければ $r$ を $m$ にする。
+相対誤差が $10^{-9}$ 以下なら正解とする。
+## in
+1行に整数 $a\ x_0\ k$。$1\le a\le10^6$，$1\le x_0\le10^6$，$1\le k\le1000$。
+## out
+1行目に $x_1,\dots,x_k$ を空白区切りで。2行目に，$k$ 回くり返した後の $l$ と $r$ を空白区切りで。有効数字12桁以上で出力する。
+## sample
+2 1 5
+## sample
+9 9 6
+## edge
+1 1 1
+---
+1 1000000 30
+---
+1000000 1 40
+---
+4 1 1
+---
+999999 1000 3
+---
+16 1 3
+## tol
+rel 1e-9
+## hints
+ニュートン法は，1つの変数を $k$ 回書きかえるだけです。書きかえるたびに出力します。
+二分法の $m^2$ と $a$ が等しいときに，どちらを動かすかに注意します。
+整数の割り算にならないように，小数の型を使います。
+## exp
+ニュートン法の誤差は $\varepsilon_{i+1}=\varepsilon_i^2/(2x_i)$ なので，$\sqrt a$ に近づいた後は，正しい桁数が1回ごとにほぼ2倍になります。二分法は区間の幅が半分になるだけなので，1回に2進法で1桁ずつです。10進法で1桁進むのに3回以上かかります。
+ただし，ニュートン法は $x_0$ が遠いと，はじめは $x$ がほぼ半分になるだけです。$a=1,\ x_0=10^6$ では，近くに来るまでに約20回かかります。二分法は，最初の区間さえ正しければ，いつも同じ速さで進みます。
+どちらも，倍精度の桁を使い切ると，それ以上は近づきません。
+## cpp
+#include <cstdio>
+
+int main() {
+    double a, x;
+    int k;
+    scanf("%lf %lf %d", &a, &x, &k);
+    double l = 0, r = a;
+    for (int i = 0; i < k; i++) {
+        x = (x + a / x) / 2;
+        printf("%.15g%c", x, i + 1 < k ? ' ' : '\n');
+        double m = (l + r) / 2;
+        if (m * m <= a) l = m;
+        else r = m;
+        //@inv l * l <= a && a <= r * r
+    }
+    printf("%.15g %.15g\n", l, r);
+    return 0;
+}
+## py
+a, x, k = map(int, input().split())
+l, r = 0.0, float(a)
+xs = []
+for _ in range(k):
+    x = (x + a / x) / 2
+    xs.append('%.15g' % x)
+    m = (l + r) / 2
+    if m * m <= a:
+        l = m
+    else:
+        r = m
+print(*xs)
+print('%.15g %.15g' % (l, r))
+@@ C-050 | ML-02 | 2 | ロジスティック回帰を学習する | 損失の勾配を計算し，勾配降下法で重みを更新する | O(nT) | logit | 6 | 16,32,64,128,256,512 | ML-02-002:勾配が (ŷ−y)x になることを導く:手で1回だけ行った更新を，データ全体でくり返す
+## q
+$n$ 個のデータ $(x_i,y_i)$（$y_i$ は 0 か 1）に，$\hat y=\sigma(wx+b)$，$\sigma(z)=\dfrac1{1+e^{-z}}$ を当てはめる。損失は，$-y\ln\hat y-(1-y)\ln(1-\hat y)$ の平均とする。
+$w=b=0$ から始め，次の更新を $T$ 回くり返す。$w$ と $b$ は，更新の前の値を使って同時に変える。
+$w\leftarrow w-\eta\cdot\dfrac1n\sum(\hat y_i-y_i)x_i$，　$b\leftarrow b-\eta\cdot\dfrac1n\sum(\hat y_i-y_i)$
+更新が終わった後の $w,\ b$ と損失を求めよ。誤差が $10^{-6}$ 以下なら正解とする（絶対値が1より大きい値は相対誤差）。
+## in
+1行目に $n\ T\ \eta$。続く $n$ 行に $x_i\ y_i$。$1\le n\le1000$，$1\le T\le1000$，$0<\eta\le0.5$，$x_i$ は整数で $|x_i|\le3$。
+## out
+1行に $w\ b$ と損失を空白区切りで。小数点以下9桁以上で出力する。
+## sample
+1 1 0.5
+2 1
+## sample
+4 100 0.5
+-2 0
+-1 0
+1 1
+3 1
+## edge
+1 1000 0.5
+0 1
+---
+2 50 0.1
+1 0
+1 1
+---
+3 1000 0.5
+3 1
+-3 0
+3 1
+---
+4 7 0.25
+-3 1
+-3 1
+2 0
+0 0
+## tol
+abs 1e-6
+## hints
+1回の更新では，データ全体で勾配の合計を求めてから，最後に1度だけ $w$ と $b$ を変えます。
+データを1つ見るたびに更新すると，別の方法（確率的勾配降下法）になり，答えが違います。
+損失は，最後の $w,\ b$ で計算し直します。
+## exp
+連鎖律で，損失を $z=wx+b$ で微分すると $\hat y-y$ になります。だから勾配は，誤差に入力を掛けて平均したものです。
+1回の更新に $O(n)$，全部で $O(nT)$ です。この損失は $w,\ b$ について凸なので，学習率が十分に小さければ，悪い極小値にとどまることはありません。
+データが1本の線で完全に分けられるときは，$w$ を大きくするほど損失が下がるので，$w$ はいつまでも大きくなり続けます。損失に $w^2$ を足す正則化は，これを止めます。
+$\hat y$ が0や1に丸められるほど $z$ が大きいと，$\ln0$ が出ます。この問題の範囲では起きませんが，ふつうは $\ln(1+e^{-z})$ の形に直して計算します。
+## cpp
+#include <iostream>
+#include <vector>
+#include <cmath>
+#include <cstdio>
+using namespace std;
+
+int main() {
+    int n, T;
+    double eta;
+    cin >> n >> T >> eta;
+    vector<double> x(n), y(n);
+    for (int i = 0; i < n; i++) cin >> x[i] >> y[i];
+    double w = 0, b = 0;
+    for (int t = 0; t < T; t++) {
+        double gw = 0, gb = 0;
+        for (int i = 0; i < n; i++) {
+            double d = 1 / (1 + exp(-(w * x[i] + b))) - y[i];
+            gw += d * x[i];
+            gb += d;
+        }
+        w -= eta * gw / n;
+        b -= eta * gb / n;
+    }
+    double loss = 0;
+    for (int i = 0; i < n; i++) {
+        double z = w * x[i] + b;
+        loss += log(1 + exp(y[i] == 1 ? -z : z));
+    }
+    printf("%.10f %.10f %.10f\n", w, b, loss / n);
+    return 0;
+}
+## py
+import math
+n, T, eta = input().split()
+n, T, eta = int(n), int(T), float(eta)
+data = [tuple(map(int, input().split())) for _ in range(n)]
+w = b = 0.0
+for _ in range(T):
+    gw = gb = 0.0
+    for x, y in data:
+        d = 1 / (1 + math.exp(-(w * x + b))) - y
+        gw += d * x
+        gb += d
+    w -= eta * gw / n
+    b -= eta * gb / n
+loss = 0.0
+for x, y in data:
+    z = w * x + b
+    loss += math.log(1 + math.exp(-z if y == 1 else z))
+print('%.10f %.10f %.10f' % (w, b, loss / n))
+@@ C-051 | ML-02 | 2 | F 値を最大にするしきい値 | 得点の順に並べ，しきい値を下げながら適合率と再現率を更新する | O(n log n) | scores | 7 | 16,64,256,1024,4096 | ML-02-001:1つの分類器の適合率・再現率・F 値を計算する:しきい値を動かしたときの変化を調べる
+## q
+$n$ 通のメールに，迷惑メールらしさの得点 $s_i$ が付いている。本当に迷惑メールなら $y_i=1$，そうでなければ $y_i=0$ とする。
+しきい値 $t$ を決め，$s_i\ge t$ のメールを迷惑と判定する。$t$ は，得点のどれかと等しい値から選ぶ。
+F 値（適合率と再現率の調和平均）が最大になる $t$ を求めよ。同じ F 値なら，大きい $t$ を選ぶ。正しく見つけた迷惑メールが 0 通のとき，F 値は 0 とする。
+## in
+1行目に $n$。続く $n$ 行に整数 $s_i\ y_i$。$1\le n\le10^5$，$0\le s_i\le10^6$。$y_i=1$ のメールが1通以上ある。
+## out
+1行目に $t$。2行目に，そのときの適合率・再現率・F 値を，それぞれ約分した分数 `分子/分母` で空白区切りに（1 は `1/1`）。
+## sample
+6
+90 1
+80 1
+70 0
+60 1
+40 0
+20 0
+## sample
+4
+5 0
+5 1
+3 1
+1 0
+## edge
+1
+0 1
+---
+3
+9 0
+8 0
+7 1
+---
+4
+5 1
+5 1
+5 0
+5 0
+---
+5
+10 1
+9 0
+8 0
+7 1
+6 1
+---
+4
+4 1
+3 0
+2 0
+1 1
+## hints
+得点の高い順に並べると，しきい値を下げることは，判定する通数を前から増やすことになります。
+同じ得点のメールは，必ず一緒に判定されます。途中で区切ってはいけません。
+正しく見つけた数を $T$，迷惑と判定した数を $m$，本当の迷惑メールの数を $p$ とすると，F 値は $\dfrac{2T}{m+p}$ です。分数の大小は，掛け算で比べれば誤差がありません。
+## exp
+適合率は $T/m$，再現率は $T/p$ で，調和平均を整理すると $\dfrac{2T}{m+p}$ になります。並べ替えに $O(n\log n)$，走査に $O(n)$ です。
+しきい値を下げると，再現率は下がりません。適合率は上がることも下がることもあります。
+小数で計算して比べると，等しいはずの F 値が丸めで違って見えることがあります。分母を払って整数で比べれば正確です。
+同じデータで選んだしきい値の F 値は，実際より良く見えます。本当の性能は，選ぶのに使わなかったデータで測ります。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+#include <string>
+using namespace std;
+
+long long gcd2(long long a, long long b) {
+    while (b) {
+        long long r = a % b;
+        a = b;
+        b = r;
+    }
+    return a;
+}
+
+string frac(long long a, long long b) {
+    long long g = gcd2(a, b);
+    return to_string(a / g) + "/" + to_string(b / g);
+}
+
+int main() {
+    int n;
+    cin >> n;
+    vector<pair<int, int>> v(n);
+    long long p = 0;
+    for (int i = 0; i < n; i++) {
+        cin >> v[i].first >> v[i].second;
+        p += v[i].second;
+    }
+    sort(v.begin(), v.end());
+    long long tp = 0, bt = 0, bm = 1;
+    int best = v[n - 1].first;
+    for (int i = n - 1; i >= 0; i--) {
+        tp += v[i].second;
+        if (i > 0 && v[i - 1].first == v[i].first) continue;
+        long long m = n - i;
+        if (tp * (bm + p) > bt * (m + p)) {
+            bt = tp;
+            bm = m;
+            best = v[i].first;
+        }
+    }
+    cout << best << "\n" << frac(bt, bm) << " " << frac(bt, p) << " " << frac(2 * bt, bm + p) << "\n";
+    return 0;
+}
+## py
+from fractions import Fraction
+n = int(input())
+v = [tuple(map(int, input().split())) for _ in range(n)]
+p = sum(y for _, y in v)
+v.sort(reverse=True)
+tp = 0
+best = (Fraction(0), v[0][0], 0, 1)
+for i in range(n):
+    tp += v[i][1]
+    if i + 1 < n and v[i + 1][0] == v[i][0]:
+        continue
+    f = Fraction(2 * tp, i + 1 + p)
+    if f > best[0]:
+        best = (f, v[i][0], tp, i + 1)
+f, t, tp, m = best
+print(t)
+print(*['%d/%d' % (x.numerator, x.denominator) for x in (Fraction(tp, m), Fraction(tp, p), f)])
+@@ C-052 | DM-01 | 0 | ∀と∃の順序 | 表で与えられた関係について，2つの命題の真偽と，その根拠を求める | O(nm) | rel | 5 | 4,8,16,32,64,128 | DM-01-002:量化の順序で意味が変わることを確かめる:有限の表で，2つの命題をプログラムで調べる;DM-01-001:対偶と逆の真偽を考える:「B ならば A」の逆が成り立たない例を見つける
+## q
+$x=1,\dots,n$ と $y=1,\dots,m$ の間の関係 $P(x,y)$ が，表で与えられる。次の2つの命題の真偽を調べよ。
+$A:\ \forall x\,\exists y\ P(x,y)$
+$B:\ \exists y\,\forall x\ P(x,y)$
+$A$ が偽なら反例になる最小の $x$ を，$B$ が真なら条件をみたす最小の $y$ を，根拠として示せ。
+## in
+1行目に $n\ m$。続く $n$ 行に，長さ $m$ の `0` と `1` の文字列。$x$ 行目の $y$ 文字目が `1` なら $P(x,y)$ は真。$1\le n,m\le500$。
+## out
+1行目に $A$ の結果：真なら `1`，偽なら `0 x`。2行目に $B$ の結果：真なら `1 y`，偽なら `0`。
+## sample
+3 3
+010
+100
+001
+## sample
+2 3
+011
+110
+## edge
+1 1
+0
+---
+1 1
+1
+---
+3 2
+10
+00
+11
+---
+2 4
+0001
+0001
+---
+4 3
+010
+000
+111
+000
+---
+2 4
+0111
+1110
+---
+4 1
+1
+1
+1
+0
+## hints
+$A$ は，行ごとに `1` があるかを調べます。$y$ は行ごとに違ってもかまいません。
+$B$ は，すべて `1` の列があるかを調べます。
+$A$ が偽であることは，`1` が1つもない行を1つ見つければ示せます。
+## exp
+表を1回ずつ見るだけなので $O(nm)$ です。
+$B$ が真なら，その $y$ をどの $x$ にも使えるので，$A$ も真です。逆は成り立ちません。1つめの例では，どの行にも `1` がありますが，すべて `1` の列はありません。この表が「$A$ ならば $B$」の反例です。
+「すべて」が偽であることは反例1つで，「ある」が真であることは実例1つで示せます。「すべて」が真，「ある」が偽であることを示すには，全部を調べるか，証明が要ります。
+$x$ や $y$ が自然数全体を動くときは，全部を調べることができません。有限の表での確認は，証明の代わりにはなりません。
+## cpp
+#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<string> p(n);
+    for (int i = 0; i < n; i++) cin >> p[i];
+    int bad = 0;
+    for (int x = 0; x < n && bad == 0; x++) {
+        bool any = false;
+        for (int y = 0; y < m; y++)
+            if (p[x][y] == '1') any = true;
+        if (!any) bad = x + 1;
+    }
+    int good = 0;
+    for (int y = 0; y < m && good == 0; y++) {
+        bool all = true;
+        for (int x = 0; x < n; x++)
+            if (p[x][y] == '0') all = false;
+        if (all) good = y + 1;
+    }
+    if (bad) cout << "0 " << bad << "\n";
+    else cout << "1\n";
+    if (good) cout << "1 " << good << "\n";
+    else cout << "0\n";
+    return 0;
+}
+## py
+n, m = map(int, input().split())
+p = [input().strip() for _ in range(n)]
+bad = [x + 1 for x in range(n) if not any(c == '1' for c in p[x])]
+good = [y + 1 for y in range(m) if all(p[x][y] == '1' for x in range(n))]
+print('0 %d' % bad[0] if bad else 1)
+print('1 %d' % good[0] if good else 0)
+@@ C-053 | DM-02 | 1 | 切手で作れない金額 | 小さい金額から順に作れるかを調べ，止めてよい時を見きわめる | O(kF)（F は作れない最大の金額） | stamps | 6 | 4,8,16,32,64 | DM-02-001:4円と5円の切手で12円以上がすべて作れることを証明する:証明と同じ考え方で，計算を止めてよい時を決める
+## q
+$k$ 種類の切手がたくさんある。$i$ 種類めは $a_i$ 円で，すべての $a_i$ の最大公約数は1である。
+ちょうど作ることができない正の金額の個数と，その中で最大のものを求めよ。どの金額も作れるときは，どちらも 0 とする。
+## in
+1行目に $k$。2行目に $a_1,\dots,a_k$。$1\le k\le10$，$1\le a_i\le200$。
+## out
+個数と最大の金額を空白区切りで。
+## sample
+2
+4 5
+## sample
+3
+6 10 15
+## edge
+1
+1
+---
+2
+2 3
+---
+3
+1 5 7
+---
+3
+200 199 198
+---
+2
+200 199
+---
+4
+9 6 20 9
+## gen
+stamps 200 11 大きい額面
+## hints
+$n$ 円が作れるのは，どれかの $i$ で $n-a_i$ 円が作れるときです。0円は作れるとします。
+いちばん小さい額面を $a$ とします。連続する $a$ 個の金額が作れたら，その先はどうなりますか。
+## exp
+連続する $a$ 個（$a$ は最小の額面）の金額が作れたら，それより大きい $n$ は，$a$ 円切手を1枚除くと $a$ 小さい金額に戻れます。強い帰納法から，その先はすべて作れるので，計算を止められます。記述問題で「基底が4つ」要ったのと同じ理由です。
+最大公約数が1なら，作れない金額は有限個です。1より大きいと，その倍数しか作れないので，いつまでも止まりません。
+2種類 $a,b$（最大公約数が1）のときは，最大の作れない金額が $ab-a-b$，個数が $(a-1)(b-1)/2$ になることが知られています。3種類以上では，このような簡単な式は知られていません。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int k;
+    cin >> k;
+    vector<int> a(k);
+    for (int i = 0; i < k; i++) cin >> a[i];
+    int lo = *min_element(a.begin(), a.end());
+    vector<int> ok(1, 1);
+    int run = 1, cnt = 0, last = 0;
+    for (int n = 1; run < lo; n++) {
+        int can = 0;
+        for (int x : a)
+            if (n >= x && ok[n - x]) can = 1;
+        ok.push_back(can);
+        if (can) run++;
+        else {
+            run = 0;
+            cnt++;
+            last = n;
+        }
+    }
+    cout << cnt << " " << last << "\n";
+    return 0;
+}
+## py
+k = int(input())
+a = list(map(int, input().split()))
+ok = [True]
+run, n, bad = 1, 0, []
+while run < min(a):
+    n += 1
+    ok.append(any(n >= x and ok[n - x] for x in a))
+    if ok[n]:
+        run += 1
+    else:
+        run = 0
+        bad.append(n)
+print(len(bad), bad[-1] if bad else 0)
+@@ C-054 | AL-04 | 2 | 貪欲なおつりが失敗する最小の金額 | 大きい硬貨から使う方法と，動的計画法の最適な枚数を比べる | O(kC)（C は最大の硬貨） | coins | 4 | 16,32,64,128,256,512 | AL-04-003:貪欲法が最適でない例を手で見つける:失敗する最小の金額を，どんな硬貨の組でも見つける
+## q
+$k$ 種類の硬貨 $c_1<c_2<\dots<c_k$ がある。$c_1=1$ なので，どの金額も払える。
+大きい硬貨から使えるだけ使う貪欲法の枚数が，最小の枚数より多くなる金額のうち，最小のものを求めよ。
+## in
+1行目に $k$。2行目に $c_1,\dots,c_k$。$1\le k\le20$，$c_1=1$，$c_k\le10^4$。
+## out
+そのような金額があれば，金額・貪欲法の枚数・最小の枚数を空白区切りで。なければ `0`。
+## sample
+3
+1 3 4
+## sample
+4
+1 5 10 50
+## edge
+1
+1
+---
+2
+1 10000
+---
+3
+1 9999 10000
+---
+6
+1 5 10 25 50 100
+---
+3
+1 10 25
+---
+4
+1 2 5 8
+---
+5
+1 6 14 21 27
+## gen
+coins 10000 11 大きい硬貨
+## hints
+$n$ 円の最小の枚数は，最後の1枚で場合分けして，小さい $n$ から順に求めます。
+貪欲法の枚数は，$n$ 以下のいちばん大きい硬貨 $c$ を使うと，$n-c$ 円の貪欲法の枚数に1を足したものです。
+失敗する金額があるなら，最小のものは $c_{k-1}+c_k$ より小さいことが知られています。そこまで調べれば十分です。
+## exp
+最小の枚数は $O(kC)$ で求まります。貪欲法の枚数も，前の答えを使えば1つの金額につき $O(1)$ です。
+「$c_{k-1}+c_k$ まで調べればよい」は，コーゼンとザクスの定理（1994年）です。この事実がないと，いくら調べても「失敗しない」とは言い切れません。上限を証明した定理があって，はじめて有限回の計算が証明になります。
+各硬貨が次の硬貨の約数なら，貪欲法は必ず最適です。逆は成り立ちません。$1,5,10,25,50,100$ は，10が25の約数でないのに，いつも最適になります。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int k;
+    cin >> k;
+    vector<int> c(k);
+    for (int i = 0; i < k; i++) cin >> c[i];
+    int lim = k > 1 ? c[k - 2] + c[k - 1] : 1;
+    vector<int> best(lim + 1, 0), greedy(lim + 1, 0);
+    int j = 0;
+    for (int n = 1; n <= lim; n++) {
+        while (j + 1 < k && c[j + 1] <= n) j++;
+        greedy[n] = greedy[n - c[j]] + 1;
+        best[n] = n;
+        for (int i = 0; i <= j; i++) best[n] = min(best[n], best[n - c[i]] + 1);
+        //@inv best[n] <= greedy[n]
+        if (greedy[n] > best[n]) {
+            cout << n << " " << greedy[n] << " " << best[n] << "\n";
+            return 0;
+        }
+    }
+    cout << 0 << "\n";
+    return 0;
+}
+## py
+k = int(input())
+c = list(map(int, input().split()))
+lim = c[-2] + c[-1] if k > 1 else 1
+best, greedy = [0], [0]
+ans = None
+for n in range(1, lim + 1):
+    use = [x for x in c if x <= n]
+    greedy.append(greedy[n - use[-1]] + 1)
+    best.append(min(best[n - x] for x in use) + 1)
+    if greedy[n] > best[n]:
+        ans = (n, greedy[n], best[n])
+        break
+print(*ans if ans else (0,))
+@@ C-055 | DM-03 | 1 | 合計が n の倍数になる区間 | 鳩の巣原理で必ずあると分かる区間を，1回の走査で見つける | O(n) | ints | 7 | 16,64,256,1024,4096 | DM-03-001:鳩の巣原理で「必ずある」ことを示す:必ずあると分かったものを，実際に見つける
+## q
+$n$ 個の正の整数 $a_1,\dots,a_n$ がある。連続する区間 $a_l+a_{l+1}+\dots+a_r$ で，合計が $n$ の倍数になるものは，必ず存在する。
+そのような区間のうち，右端 $r$ が最小のものを求めよ。$r$ が最小の区間は1つに決まる。
+## in
+1行目に $n$。2行目に $a_1,\dots,a_n$。$1\le n\le10^5$，$1\le a_i\le10^9$。
+## out
+$l$ と $r$ を空白区切りで。
+## sample
+5
+2 4 3 1 6
+## sample
+4
+1 1 1 1
+## edge
+1
+7
+---
+3
+3 1 1
+---
+4
+1 2 2 3
+---
+6
+1000000000 999999999 1000000000 999999998 7 1000000000
+---
+2
+1 1
+## hints
+先頭からの合計 $S_0=0,\ S_1,\dots,S_n$ を考えます。区間の合計は，2つの差で表せます。
+差が $n$ の倍数になるのは，$n$ で割った余りが等しいときです。
+$S_0$ から $S_n$ までは $n+1$ 個で，余りは $n$ 種類しかありません。
+## exp
+$n+1$ 個の合計 $S_0,\dots,S_n$ に対して，余りは $n$ 種類なので，鳩の巣原理から，余りの等しい $S_i,S_j\ (i<j)$ があります。このとき $a_{i+1}+\dots+a_j$ は $n$ の倍数です。
+余りごとに「最初に出た場所」を覚えておき，2度めに出たところで止まれば，$r$ が最小になります。それまでの余りはすべて違うので，相手の $l$ も1つに決まります。手間は $O(n)$ です。
+鳩の巣原理は「ある」ことだけを教え，どこにあるかは教えません。ここでは，証明をそのまま表にすることで，場所も速く見つかります。
+合計を余りにしないで足し続けると，$10^5\times10^9=10^{14}$ になり，32ビットに収まりません。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<int> pos(n, -1);
+    pos[0] = 0;
+    long long s = 0;
+    for (int r = 1; r <= n; r++) {
+        int a;
+        cin >> a;
+        s = (s + a) % n;
+        if (pos[s] >= 0) {
+            cout << pos[s] + 1 << " " << r << "\n";
+            return 0;
+        }
+        pos[s] = r;
+    }
+    return 1;
+}
+## py
+n = int(input())
+a = list(map(int, input().split()))
+first = {0: 0}
+s = 0
+for r in range(1, n + 1):
+    s = (s + a[r - 1]) % n
+    if s in first:
+        print(first[s] + 1, r)
+        break
+    first[s] = r
+@@ C-056 | DM-03 | 2 | 最大値の更新回数を数える | 更新が k 回の並べ方を漸化式で数え，期待値と結びつける | O(n²) | one | 6 | 16,32,64,128,256,512 | DM-03-002:期待値の線形性で平均の更新回数を求める:分布をすべて数え，平均が調和数になることを確かめる
+## q
+$1,\dots,n$ の並べ方 $n!$ 通りを考える。左から見て，それまでの最大値を更新した回数（最初の1個も数える）が，ちょうど $k$ 回の並べ方の個数を $c_k$ とする。
+$c_1,\dots,c_n$ と，すべての並べ方の更新回数の合計 $\sum k\,c_k$ を，$10^9+7$ で割った余りで求めよ。
+## in
+1行に $n$。$1\le n\le2000$。
+## out
+1行目に $c_1,\dots,c_n$ を空白区切りで。2行目に合計。
+## sample
+3
+## sample
+4
+## edge
+1
+---
+2
+---
+13
+---
+20
+## hints
+いちばん小さい 1 をどこに入れるかで考えます。$2,\dots,n$ の並べ方に 1 を入れるとき，更新の回数はどう変わりますか。
+1 が先頭なら，更新が1回増えます。ほかの $n-1$ か所なら，変わりません。
+$n$ 個のときの $c_k$ は，$n-1$ 個のときの $c_{k-1}+(n-1)c_k$ です。1つの配列で計算するなら，$k$ の大きい方から書きかえます。
+## exp
+残りの $n-1$ 個の並べ方に 1 を入れると，先頭に入れたときだけ更新が1回増え，ほかの $n-1$ か所では変わりません。これが漸化式になり，$O(n^2)$ で求まります。この数は，第1種スターリング数と呼ばれます。
+合計を $n!$ で割ったものが期待値です。$n=4$ なら $50/24=25/12=1+\frac12+\frac13+\frac14$ で，期待値の線形性から求めた値と一致します。
+線形性を使うと，分布をまったく調べずに平均が分かります。一方，「更新が10回以上になる確率」のような問いには，分布が要ります。
+余りで求めた値は，大小を比べたり，割り算でそのまま平均にしたりできません。平均が要るときは，$n!$ の逆元を掛けるか，正確な整数で計算します。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    const long long M = 1000000007;
+    int n;
+    cin >> n;
+    vector<long long> c(n + 1, 0);
+    c[0] = 1;
+    for (int i = 1; i <= n; i++) {
+        for (int k = i; k >= 1; k--) c[k] = (c[k - 1] + (i - 1) * c[k]) % M;
+        c[0] = 0;
+    }
+    long long sum = 0;
+    for (int k = 1; k <= n; k++) {
+        cout << c[k] << (k < n ? " " : "\n");
+        sum = (sum + k * c[k]) % M;
+    }
+    cout << sum << "\n";
+    return 0;
+}
+## py
+M = 10**9 + 7
+n = int(input())
+c = [1]
+for i in range(1, n + 1):
+    c = [0] + [(c[k - 1] + (i - 1) * (c[k] if k < i else 0)) % M for k in range(1, i + 1)]
+print(*c[1:])
+print(sum(k * c[k] for k in range(n + 1)) % M)
+@@ C-057 | DM-04 | 2 | 次数の列からグラフを作れるか | 次数の合計だけでは決まらない条件を調べる | O(n²) | degs | 6 | 16,32,64,128,256,512 | DM-04-001:次数の合計が辺の数の2倍であることを使う:合計が偶数でも作れない列を見分ける
+## q
+$n$ 人のパーティーで，$i$ 番目の人は「$d_i$ 人と握手した」と言っている。同じ相手とは高々1回だけ握手し，自分とは握手しない。
+全員が正しいことを言っている場合があるか調べよ。言いかえると，次数が $d_1,\dots,d_n$ の単純な無向グラフがあるか調べよ。
+## in
+1行目に $n$。2行目に $d_1,\dots,d_n$。$1\le n\le2000$，$0\le d_i\le n-1$。
+## out
+あれば `YES` と握手の回数（辺の数）を空白区切りで，なければ `NO`。
+## sample
+5
+3 3 2 2 2
+## sample
+9
+3 3 3 3 3 3 3 3 3
+## sample
+4
+3 3 1 1
+## edge
+1
+0
+---
+2
+1 0
+---
+2
+1 1
+---
+4
+3 3 3 3
+---
+6
+5 5 5 1 1 1
+---
+5
+0 4 2 2 2
+---
+6
+4 4 4 1 1 2
+---
+7
+0 0 0 0 0 0 0
+## hints
+合計が奇数なら，作れません。合計が偶数でも，3つめの例のように作れないことがあります。
+次数がいちばん大きい人を，次に大きい人たちから順に握手させて取り除く，という方法で確かめられます（ハベル–ハキミの方法）。
+式で調べることもできます。大きい順に並べ，どの $k$ でも，前の $k$ 人の次数の合計が $k(k-1)+\sum_{i>k}\min(d_i,k)$ 以下なら作れます（エルデシュ–ガライの定理）。
+## exp
+前の $k$ 人の中での握手は，次数の合計に高々 $k(k-1)$ しか足しません。残りの人 $i$ からは，高々 $\min(d_i,k)$ です。だから不等式は，どのグラフでも成り立ちます。逆に，合計が偶数で，すべての $k$ で成り立てば作れる，というのがエルデシュ–ガライの定理です。
+解答例は，$k$ ごとに右辺を計算するので $O(n^2)$ です。境目を動かしながら計算すれば，並べ替えのほかは $O(n)$ になります。
+握手の補題は必要条件（作れるなら合計は偶数）です。必要条件をみたすだけでは，作れるとは限りません。
+次数がすべて違うグラフは，$n\ge2$ ではありません。次数は $0$ から $n-1$ の $n$ 種類ですが，$0$ の人と $n-1$ の人は同時にいられないからです。
+## cpp
+#include <iostream>
+#include <vector>
+#include <algorithm>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<int> d(n);
+    int sum = 0;
+    for (int i = 0; i < n; i++) {
+        cin >> d[i];
+        sum += d[i];
+    }
+    sort(d.begin(), d.end(), greater<int>());
+    bool ok = sum % 2 == 0;
+    int left = 0;
+    for (int k = 1; k <= n && ok; k++) {
+        left += d[k - 1];
+        int right = k * (k - 1);
+        for (int i = k; i < n; i++) right += min(d[i], k);
+        if (left > right) ok = false;
+    }
+    if (ok) cout << "YES " << sum / 2 << "\n";
+    else cout << "NO\n";
+    return 0;
+}
+## py
+n = int(input())
+d = list(map(int, input().split()))
+m = sum(d) // 2
+ok = sum(d) % 2 == 0
+while ok and d:
+    d.sort(reverse=True)
+    k = d.pop(0)
+    if k > len(d):
+        ok = False
+        break
+    for i in range(k):
+        d[i] -= 1
+    if d and min(d) < 0:
+        ok = False
+print('YES %d' % m if ok else 'NO')
+@@ C-058 | DM-04 | 2 | 木の判定と中心 | 木かどうかを調べ，葉を外側から取り除いて中心を求める | O(n + m) | trees | 7 | 16,64,256,1024,4096 | DM-04-002:次数1の頂点を取り除く帰納法で，辺が n−1 本だと示す:証明と同じく葉を取り除いて，木の中心を見つける
+## q
+$n$ 頂点 $m$ 辺の単純な無向グラフが，木（連結で閉路がないグラフ）かどうか調べよ。木なら，その中心を求めよ。
+中心とは，いちばん遠い頂点までの距離（辺の本数）が最小の頂点である。木の中心は1つか2つある。
+## in
+1行目に $n\ m$。続く $m$ 行に辺の両端 $a\ b$。$1\le n\le10^5$，$0\le m\le10^5$。同じ辺が2度出ることはなく，$a\ne b$ である。
+## out
+木でなければ `-1`。木なら，中心の番号を小さい順に空白区切りで。
+## sample
+5 4
+1 2
+2 3
+3 4
+3 5
+## sample
+4 3
+1 2
+2 3
+3 1
+## edge
+1 0
+---
+2 1
+2 1
+---
+2 0
+---
+3 3
+1 2
+2 3
+3 1
+---
+6 5
+4 1
+4 2
+4 3
+4 5
+4 6
+---
+6 5
+6 1
+1 5
+5 2
+2 4
+4 3
+---
+6 5
+1 2
+2 3
+3 1
+4 5
+5 6
+## hints
+木の辺は，ちょうど $n-1$ 本です。ただし，$n-1$ 本でも木とは限りません。2つめの例では，閉路があり，頂点4が離れています。
+次数1の頂点（葉）を，全部いっせいに取り除くと，残りの頂点からいちばん遠い頂点までの距離は，どれも1ずつ減ります。
+残りが2個以下になるまで，外側から取り除きます。閉路があると，途中で葉がなくなります。
+## exp
+閉路のない連結なグラフは，$n\ge2$ なら葉をもちます。葉を取り除いても木のままなので，くり返すと最後に1個か2個が残ります。
+木では，いちばん遠い頂点は必ず葉です。葉を全部取り除くと，残った頂点の「いちばん遠い頂点までの距離」はすべてちょうど1減るので，中心は変わりません。だから，最後に残った頂点が中心です。
+どの辺も1回ずつしか見ないので $O(n+m)$ です。
+辺が $n-1$ 本でも，閉路があって連結でないグラフは木ではありません。葉を取り除いていくと，閉路の頂点が残るので見分けられます。離れた部分が木だけなら，辺は $n-1$ 本より少なくなります。
+## cpp
+#include <iostream>
+#include <vector>
+using namespace std;
+
+int main() {
+    int n, m;
+    cin >> n >> m;
+    vector<vector<int>> g(n + 1);
+    vector<int> deg(n + 1, 0);
+    for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        g[a].push_back(b);
+        g[b].push_back(a);
+        deg[a]++;
+        deg[b]++;
+    }
+    if (m != n - 1) {
+        cout << -1 << "\n";
+        return 0;
+    }
+    vector<int> leaf, gone(n + 1, 0);
+    for (int v = 1; v <= n; v++)
+        if (deg[v] == 1) leaf.push_back(v);
+    int left = n;
+    while (left > 2 && !leaf.empty()) {
+        vector<int> next;
+        for (int v : leaf) {
+            gone[v] = 1;
+            left--;
+            for (int u : g[v])
+                if (!gone[u] && --deg[u] == 1) next.push_back(u);
+        }
+        leaf = next;
+    }
+    if (left > 2) {
+        cout << -1 << "\n";
+        return 0;
+    }
+    bool first = true;
+    for (int v = 1; v <= n; v++)
+        if (!gone[v]) {
+            cout << (first ? "" : " ") << v;
+            first = false;
+        }
+    cout << "\n";
+    return 0;
+}
+## py
+from collections import deque
+n, m = map(int, input().split())
+g = [[] for _ in range(n + 1)]
+for _ in range(m):
+    a, b = map(int, input().split())
+    g[a].append(b)
+    g[b].append(a)
+
+def far(s):
+    prev = {s: 0}
+    q = deque([s])
+    while q:
+        v = q.popleft()
+        for u in g[v]:
+            if u not in prev:
+                prev[u] = v
+                q.append(u)
+    return v, prev
+
+s, seen = far(1)
+if m != n - 1 or len(seen) != n:
+    print(-1)
+else:
+    t, prev = far(s)
+    path = [t]
+    while path[-1] != s:
+        path.append(prev[path[-1]])
+    k = len(path)
+    print(*sorted({path[(k - 1) // 2], path[k // 2]}))

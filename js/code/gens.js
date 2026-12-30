@@ -20,6 +20,16 @@ const G = {
   cwnd: (n, R) => [[n, R(2, 40)], A(n, () => (R(1, 9) > 1 ? 'A' : R(0, 1) ? 'D' : 'T')).join('')],
   gbn: (n, R) => { const r = R(1, 12), k = R(0, Math.ceil(n / 4)), s = new Set(); while (s.size < k) s.add(R(1, 2 * n)); return [[n, R(1, 8), r, r + R(0, 8), k], [...s].sort((a, b) => a - b)]; },
   fd: (n, R) => { const L = (q) => { let s = ''; for (let i = 0; i < n; i++) if (R(1, n) <= q) s += String.fromCharCode(65 + i); return s || String.fromCharCode(65 + R(0, n - 1)); }; return [[n, n], ...A(n, () => [L(2), L(1)])]; },
+  // 2次方程式：係数の大きさを桁ごとにばらつかせる（桁落ちが起きる組を必ず含む）
+  quad: (n, R) => { const o = []; while (o.length < n) { const b = R(1, 10 ** R(1, 9)) * (R(0, 1) ? 1 : -1), c = R(1, 10 ** R(0, 9)) * (R(0, 2) ? 1 : -1); if (b * b - 4 * c > 0) o.push([b, c]); } return [n, ...o]; },
+  newton: (n, R) => [[R(1, 10 ** R(1, 6)), R(1, 10 ** R(0, 6)), n]],
+  logit: (n, R) => { const w = R(-2, 2), b = R(-2, 2); return [[n, 40, ['0.5', '0.25', '0.1'][R(0, 2)]], ...A(n, () => { const x = R(-3, 3); return [x, w * x + b + R(-3, 3) > 0 ? 1 : 0]; })]; },
+  scores: (n, R) => { const m = Math.max(3, R(0, 1) ? n : 4 * n), o = A(n, () => { const y = R(0, 2) ? 0 : 1; return [R(0, m) + y * R(0, m), y]; }); o[R(0, n - 1)][1] = 1; return [n, ...o]; },
+  rel: (n, R) => { const m = Math.max(1, n + R(-1, 1)), t = R(0, 2), p = A(n, () => A(m, () => (R(0, 9) < 4 ? 1 : 0))); if (t === 1) { const y = R(0, m - 1); p.forEach(r => { r[y] = 1; }); } if (t === 2) p.forEach(r => { r[R(0, m - 1)] = 1; }); return [[n, m], ...p.map(r => r.join(''))]; },
+  stamps: (n, R) => { const g = (a, b) => (b ? g(b, a % b) : a), k = R(2, 4), hi = Math.min(200, n + 1), lo = Math.max(1, Math.floor(hi / 2)); let a; do a = A(k, () => R(lo, hi)); while (a.reduce(g) !== 1); return [k, a]; },
+  coins: (n, R) => { const s = new Set([1]), k = R(2, 6), q = R(0, 2); if (q === 0) { let c = 1; while (s.size < k && c * 2 <= Math.max(2, n)) s.add(c *= R(2, Math.max(2, Math.min(5, Math.floor(n / c))))); } else for (let i = 1; i < k; i++) s.add(R(2, Math.max(2, n))); const a = [...s].filter(x => x <= Math.max(2, n)).sort((x, y) => x - y); return [a.length, a]; },
+  degs: (n, R) => { const d = A(n, () => 0), q = R(1, 9); for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) if (R(1, 10) <= q) { d[i]++; d[j]++; } if (R(0, 1)) for (let z = 0; z < 2; z++) { const i = R(0, n - 1), e = R(0, 1) ? n - 1 : R(0, n - 1); d[i] = e; } if ((d.reduce((x, y) => x + y, 0) & 1) && R(0, 3)) { const i = R(0, n - 1); d[i] += d[i] ? -1 : n > 1 ? 1 : 0; } return [n, d]; },
+  trees: (n, R) => { const p = shuffle(A(n, i => i + 1), R), t = R(0, 2); let e = A(n - 1, (i) => [p[i + 1], p[t === 0 ? R(Math.max(0, i - 1), i) : R(0, i)]]); const has = (a, b) => e.some(x => x[0] === a && x[1] === b || x[0] === b && x[1] === a); if (R(0, 3) === 0 && n >= 4) { e.splice(R(0, n - 2), 1); for (let z = 0; z < 50; z++) { const a = R(1, n), b = R(1, n); if (a !== b && !has(a, b)) { e.push([a, b]); break; } } } return [[n, e.length], ...shuffle(e, R)]; },
   sat2: (n, R) => { const m = R(n, 2 * n), L = () => R(1, n) * (R(0, 1) ? 1 : -1); return [[n, m], ...A(m, () => [L(), L()])]; },
 };
 const A = (n, f) => Array.from({ length: n }, (_, i) => f(i)), S = (n, R, al) => A(n, () => al[R(0, al.length - 1)]).join('');
