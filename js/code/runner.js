@@ -1,5 +1,5 @@
 // 画面から実行を頼む窓口：Worker の用意・時間切れ・採点・比較・計測
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 const W = {};   // 種類（c・clang・py）→ { w, busy }
 let seq = 0;
 const kindOf = (j) => (j.lang === 'py' ? 'py' : j.engine === 'clang' ? 'clang' : 'c');
@@ -10,16 +10,18 @@ export function stopAllRuns() { for (const k of Object.keys(W)) { if (W[k].cance
 export function run(job, { limit = 12000, onStatus = () => {}, onEach = () => {} } = {}) {
   const k = kindOf(job), s = worker(k);
   const go = () => new Promise((res) => {
-    const id = ++seq, me = worker(k), out = []; let timer = null;
+    const id = ++seq, me = worker(k), out = []; let timer = null, crash = false;
     const end = (extra) => { clearTimeout(timer); me.w.onmessage = me.w.onerror = null; me.cancel = null; onStatus(null); res(Object.assign(out, extra)); };
     const kill = (why) => { me.w.terminate(); delete W[k]; const r = { ok: false, out: '', err: '', warns: [], steps: [], inv: [], ops: 0, heap: 0, stack: 0, leaks: [], error: { kind: 'limit', line: 0, msg: why === 'stop' ? '中止しました' : `時間の上限（${limit / 1000}秒）を超えました（無限ループか，計算量が大きすぎます）` } }; out.push(r); onEach(out.length - 1, r); end({ killed: why }); };
     const arm = () => { clearTimeout(timer); timer = setTimeout(() => kill('time'), limit); };
     me.cancel = kill;
     me.w.onmessage = (e) => {
       const m = e.data; if (m.id !== id) return;
-      if (m.st !== undefined) onStatus(m.st); if (m.start) arm();
+      if (m.crash) crash = true; if (m.st !== undefined) onStatus(m.st); if (m.start) arm();
       if (m.r) { out[m.i] = m.r; arm(); onEach(m.i, m.r); }
-      if (m.done !== undefined) end(); if (m.fail) end({ fail: m.fail });
+      if (m.done === undefined && !m.fail) return;
+      if (crash || m.fail) { me.w.terminate(); delete W[k]; }   // 壊れたかもしれない実行環境は使い回さない
+      end(m.fail ? { fail: m.fail } : crash ? { killed: 'crash' } : undefined);
     };
     me.w.onerror = (e) => { e.preventDefault?.(); me.w.terminate(); delete W[k]; end({ fail: '実行環境を読み込めませんでした（通信を確かめて，もう一度試してください）' }); };
     timer = setTimeout(() => { me.w.terminate(); delete W[k]; end({ fail: '実行環境の読み込みが終わりませんでした（通信を確かめて，もう一度試してください）' }); }, 240000);   // 読み込みが始まったまま止まったとき
