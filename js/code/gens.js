@@ -1,6 +1,6 @@
 // 入力の自動生成（採点用の大きな入力・愚直解とのランダム比較・計算量の計測で同じものを使う）
 //   gen(名前, n, 乱数の種) → 標準入力の文字列。同じ引数なら必ず同じ入力になる
-export const FILE_VERSION = '0.1.0';
+export const FILE_VERSION = '0.1.1';
 export function rng(seed) { let a = (seed * 2654435761) >>> 0 || 1; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const G = {
   ints: (n, R) => [n, A(n, () => R(1, Math.max(9, 2 * n)))], signed: (n, R) => [n, A(n, () => R(-9, 9))], perm: (n, R) => [n, shuffle(A(n, i => i + 1), R)], desc: (n) => [n, A(n, i => n - i)],
@@ -19,6 +19,8 @@ const G = {
     if (R(0, 1)) { const p = shuffle(A(k, i => i), R); o.sort((a, b) => p[a[0] - 1] - p[b[0] - 1]); for (let z = 0; z < 6 * n; z++) { const i = R(0, n - 2), x = o[i], y = o[i + 1]; if (y && x[0] !== y[0] && (x[2] !== y[2] || x[1] === 'r' && y[1] === 'r')) { o[i] = y; o[i + 1] = x; } } } return [[k, n], ...o]; },
   cwnd: (n, R) => [[n, R(2, 40)], A(n, () => (R(1, 9) > 1 ? 'A' : R(0, 1) ? 'D' : 'T')).join('')],
   gbn: (n, R) => { const r = R(1, 12), k = R(0, Math.ceil(n / 4)), s = new Set(); while (s.size < k) s.add(R(1, 2 * n)); return [[n, R(1, 8), r, r + R(0, 8), k], [...s].sort((a, b) => a - b)]; },
+  // 回線を順に通るパケット：n 個のパケットと n 本くらいの回線。ときどき大きさをそろえる
+  hops: (n, R) => { const m = Math.max(1, n + R(-1, 1)), same = R(0, 3) ? 0 : R(1, 9); return [[n, m], A(m, () => R(1, 9)), A(m, () => R(0, 30)), A(n, () => same || R(1, 20))]; },
   fd: (n, R) => { const L = (q) => { let s = ''; for (let i = 0; i < n; i++) if (R(1, n) <= q) s += String.fromCharCode(65 + i); return s || String.fromCharCode(65 + R(0, n - 1)); }; return [[n, n], ...A(n, () => [L(2), L(1)])]; },
   // 2次方程式：係数の大きさを桁ごとにばらつかせる（桁落ちが起きる組を必ず含む）
   quad: (n, R) => { const o = []; while (o.length < n) { const b = R(1, 10 ** R(1, 9)) * (R(0, 1) ? 1 : -1), c = R(1, 10 ** R(0, 9)) * (R(0, 2) ? 1 : -1); if (b * b - 4 * c > 0) o.push([b, c]); } return [n, ...o]; },
